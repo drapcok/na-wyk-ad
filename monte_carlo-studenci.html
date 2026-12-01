@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monte Carlo na żywo – zdążysz?</title>
+<style>
+:root{
+  --bg:#f6f5f2;--card:#ffffff;--ink:#17171a;--ink2:#52515a;--muted:#8a8892;
+  --line:#e4e2dc;--line2:#cbc8c0;--accent:#1f5fae;--accent2:#8dbcf0;--risk:#d6d3ca;
+  --chip:#eef4fc;--chipInk:#174c8a;--danger:#c23b3b;--ok:#1f8a4c;--mark:#e0742a;--guess:#7b4fd6;--naive:#0f9d6e;
+  --s1:#2a78d6;--s2:#7b4fd6;--s3:#e0742a;
+  --grad:linear-gradient(120deg,#2a78d6 0%,#7b4fd6 50%,#e0742a 100%);--glow:rgba(42,120,214,.35);--onAccent:#ffffff;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#111114;--card:#1b1b20;--ink:#f1f0ed;--ink2:#c6c4cc;--muted:#8d8b95;
+  --line:#2c2c33;--line2:#44434c;--accent:#6aa8f2;--accent2:#2f5f99;--risk:#44434c;
+  --chip:#1c2738;--chipInk:#a9cdf5;--danger:#ee7a7a;--ok:#5cc98a;--mark:#f39a55;--guess:#a78bfa;--naive:#3cc99a;
+  --s1:#5a9eee;--s2:#a78bfa;--s3:#f39a55;
+  --grad:linear-gradient(120deg,#6aa8f2 0%,#a78bfa 50%,#f39a55 100%);--glow:rgba(106,168,242,.35);--onAccent:#0b1a2e;color-scheme:dark}}
+:root[data-theme=dark]{
+  --bg:#111114;--card:#1b1b20;--ink:#f1f0ed;--ink2:#c6c4cc;--muted:#8d8b95;
+  --line:#2c2c33;--line2:#44434c;--accent:#6aa8f2;--accent2:#2f5f99;--risk:#44434c;
+  --chip:#1c2738;--chipInk:#a9cdf5;--danger:#ee7a7a;--ok:#5cc98a;--mark:#f39a55;--guess:#a78bfa;--naive:#3cc99a;
+  --s1:#5a9eee;--s2:#a78bfa;--s3:#f39a55;
+  --grad:linear-gradient(120deg,#6aa8f2 0%,#a78bfa 50%,#f39a55 100%);--glow:rgba(106,168,242,.35);--onAccent:#0b1a2e;color-scheme:dark}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+body.present{zoom:1.18}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px 80px}
+.topbar{position:sticky;top:0;z-index:30;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--line)}
+.topbar .in{max-width:1160px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:-.01em;margin-right:auto}
+.brand span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.navdots{display:flex;gap:6px}
+.navdots a{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--ink2);border:1px solid var(--line2);text-decoration:none}
+.navdots a:hover{border-color:var(--accent);color:var(--accent)}
+button{font-family:inherit;font-size:15px;height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--ink);cursor:pointer;transition:transform .12s,box-shadow .2s,background .2s,border-color .2s}
+button:hover{border-color:var(--accent)}
+button:active{transform:scale(.96)}
+button.primary{border:0;color:#fff;background:linear-gradient(120deg,#2a78d6,#7b4fd6);box-shadow:0 6px 18px -8px var(--glow);font-weight:600}
+button.primary:hover{transform:translateY(-1px);box-shadow:0 10px 24px -8px var(--glow)}
+button.big{height:52px;font-size:17px;padding:0 24px;border-radius:14px}
+button.small{height:32px;font-size:13px;padding:0 12px;border-radius:10px}
+button.on{background:var(--chip);color:var(--chipInk);border-color:var(--accent)}
+input,select{font-family:inherit;font-size:15px;height:42px;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=range]{height:auto;padding:0;border:0;background:transparent;accent-color:var(--accent);width:100%}
+.hero{position:relative;overflow:hidden;isolation:isolate;margin:22px 0 10px;padding:34px 32px;border-radius:28px;background:var(--card);border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:center}
+.blob{position:absolute;z-index:-1;border-radius:50%;filter:blur(70px);opacity:.3;pointer-events:none}
+.b1{width:380px;height:380px;background:#2a78d6;top:-170px;left:-90px;animation:fl1 16s ease-in-out infinite}
+.b2{width:320px;height:320px;background:#7b4fd6;bottom:-180px;left:40%;animation:fl2 19s ease-in-out infinite}
+.b3{width:260px;height:260px;background:#e0742a;top:-120px;right:-60px;opacity:.2;animation:fl1 22s ease-in-out infinite reverse}
+@keyframes fl1{50%{transform:translate(60px,40px) scale(1.15)}}
+@keyframes fl2{50%{transform:translate(-70px,-30px) scale(.9)}}
+.kicker{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;letter-spacing:-.025em;margin:8px 0 12px}
+.gt{background:var(--grad);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 9s linear infinite}
+@keyframes shine{to{background-position:220% center}}
+.lead{font-size:18px;color:var(--ink2);margin:0;max-width:640px}
+.galtonWrap{position:relative;height:220px;border-radius:20px;background:color-mix(in srgb,var(--bg) 70%,transparent);border:1px solid var(--line);overflow:hidden}
+.galtonWrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.galtonCap{position:absolute;left:12px;right:12px;top:8px;font-size:11.5px;color:var(--muted);text-align:center}
+section.step{margin-top:28px;padding:28px;border-radius:24px;background:var(--card);border:1px solid var(--line);scroll-margin-top:70px}
+.stepHead{display:flex;gap:16px;align-items:flex-start;margin-bottom:18px}
+.num{flex:none;width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff;background:var(--grad)}
+.stepHead h2{margin:2px 0 2px;font-size:clamp(22px,3vw,30px);letter-spacing:-.015em}
+.stepHead p{margin:0;color:var(--ink2);font-size:16px}
+.scGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.sc{height:auto;text-align:left;padding:16px;border-radius:18px;display:flex;flex-direction:column;gap:4px;border:2px solid var(--line)}
+.sc .ic{font-size:30px;line-height:1}
+.sc b{font-size:16px}
+.sc span{font-size:13px;color:var(--muted)}
+.sc.sel{border-color:var(--accent);background:var(--chip);box-shadow:0 8px 24px -14px var(--glow)}
+.sc.sel b{color:var(--chipInk)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;min-height:46px;padding:10px;border-radius:16px;background:var(--bg);border:1px dashed var(--line2)}
+.chipv{height:36px;min-width:44px;padding:0 10px;border-radius:10px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--card);border:1px solid var(--line2);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
+.chipv:hover{border-color:var(--danger);color:var(--danger)}
+.chipv.hit{animation:hit .7s ease;border-color:var(--guess);color:var(--guess)}
+@keyframes hit{0%{transform:scale(1)}30%{transform:scale(1.35);background:var(--chip)}100%{transform:scale(1)}}
+.keypad{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.keypad .k{width:58px;height:50px;font-size:19px;font-weight:700;border-radius:14px}
+.keypad .k:hover{background:var(--chip)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.muted{color:var(--muted)}
+.hint{font-size:13px;color:var(--muted);margin-top:6px}
+.err{font-size:13px;color:var(--danger);margin-top:6px}
+.err:empty{display:none}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}.hero{grid-template-columns:1fr}}
+.tile{padding:16px 18px;border-radius:18px;background:var(--bg)}
+.tile .l{font-size:13px;color:var(--ink2)}
+.tile .v{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px}
+.tile .s{font-size:13px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:620px){.tiles{grid-template-columns:1fr}}
+.tile.hl{background:var(--chip)}
+.tile.hl .l,.tile.hl .v{color:var(--chipInk)}
+.slider{margin-top:4px}
+.sliderHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sliderHead b{font-size:24px;font-variant-numeric:tabular-nums}
+.naiveCard{margin-top:16px;padding:16px 18px;border-radius:18px;border:2px dashed var(--naive);background:color-mix(in srgb,var(--naive) 7%,transparent)}
+.naiveCard .t{font-weight:700;color:var(--naive);font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.naiveCard .big{font-size:22px;font-weight:700;margin:4px 0}
+.bets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bet{display:inline-flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:999px;background:color-mix(in srgb,var(--guess) 12%,transparent);color:var(--guess);font-weight:600;font-size:14px}
+.bet button{height:26px;width:26px;padding:0;border-radius:50%;border:0;background:transparent;color:inherit;font-size:16px}
+.bet.win{background:var(--guess);color:#fff;animation:hit .8s ease}
+.betForm{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}
+@media (max-width:620px){.betForm{grid-template-columns:1fr}}
+.betForm input,label.f{min-width:0;width:100%}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--ink2)}
+.game{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;align-items:stretch}
+@media (max-width:820px){.game{grid-template-columns:1fr}}
+.dieCard{border-radius:22px;background:var(--bg);padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.die{width:120px;height:120px;border-radius:26px;background:var(--card);border:2px solid var(--line2);display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 14px 30px -18px rgba(0,0,0,.4)}
+.die.roll{animation:roll .45s ease}
+@keyframes roll{0%{transform:rotate(-12deg) scale(.85)}60%{transform:rotate(8deg) scale(1.08)}100%{transform:none}}
+.die small{font-size:14px;font-weight:600;color:var(--muted);margin-left:2px}
+.gameInfo{font-size:15px;color:var(--ink2);min-height:48px}
+.chartBox{position:relative;width:100%;height:320px}
+.chartBox.sm{height:260px}
+canvas{display:block;width:100%;height:100%}
+.result{margin-top:14px;padding:14px 18px;border-radius:16px;background:var(--chip);color:var(--chipInk);font-size:16px}
+.result:empty{display:none}
+.simTop{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:center}
+@media (max-width:820px){.simTop{grid-template-columns:1fr}}
+.gauge{--p:0;width:220px;height:220px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--line) 0);transition:--p .8s;position:relative}
+.gauge::after{content:"";position:absolute;inset:16px;border-radius:50%;background:var(--card)}
+.gauge .in{position:relative;z-index:1;text-align:center}
+.gauge .pct{font-size:52px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.gauge .cap{font-size:13px;color:var(--muted);max-width:150px;margin:4px auto 0}
+.answer{font-size:18px;margin:0 0 12px}
+.answer b{color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink2);margin:14px 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend b{width:12px;height:12px;border-radius:3px}
+.legend i{width:18px;border-top:3px solid}
+.legend i.d{border-top:2px dashed var(--ink)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.tbl th{text-align:left;font-size:13px;font-weight:500;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line2)}
+.tbl td{padding:8px;border-bottom:1px solid var(--line)}
+.tbl td.n,.tbl th.n{text-align:right}
+.tag{font-size:12.5px;padding:2px 9px;border-radius:999px;white-space:nowrap;font-weight:600}
+.tag.safe{background:var(--accent);color:#fff}
+.tag.real{background:var(--chip);color:var(--chipInk)}
+.tag.risky{border:1px solid var(--line2);color:var(--muted)}
+.prog{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2);margin-top:8px}
+.prog .bar{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.prog .bar i{display:block;height:100%;width:0;background:var(--grad)}
+.twistCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media (max-width:720px){.twistCards{grid-template-columns:1fr}}
+.tc{padding:14px 16px;border-radius:18px;background:var(--bg);border-top:4px solid}
+.tc .n{font-weight:700}
+.tc .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.tc .s{font-size:13px;color:var(--muted)}
+.quiz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:720px){.quiz{grid-template-columns:1fr}}
+.q{padding:18px;border-radius:20px;background:var(--bg)}
+.q h3{margin:0 0 10px;font-size:17px}
+.q .opts{display:flex;flex-direction:column;gap:8px}
+.q .opts button{height:auto;min-height:42px;text-align:left;padding:8px 14px;line-height:1.35}
+.q .opts button.good{background:color-mix(in srgb,var(--ok) 16%,var(--card));border-color:var(--ok);color:var(--ink)}
+.q .opts button.bad{background:color-mix(in srgb,var(--danger) 12%,var(--card));border-color:var(--danger)}
+.q .ex{margin-top:10px;font-size:14px;color:var(--ink2)}
+.q .ex:empty{display:none}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.fld{padding:16px;border-radius:18px;background:var(--bg);transition:transform .2s}
+.fld:hover{transform:translateY(-3px)}
+.fld .ic{font-size:28px}
+.fld b{display:block;margin:6px 0 2px}
+.fld p{margin:0;font-size:14px;color:var(--ink2)}
+.foot{margin-top:28px;text-align:center;color:var(--muted);font-size:14px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:8px;display:none;transform:translate(-50%,-115%);white-space:nowrap;z-index:5}
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+#fxCanvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60}
+body.nofx *,body.nofx *::before,body.nofx *::after{animation:none!important;transition:none!important}
+body.nofx .reveal{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}}
+@media (max-width:620px){
+  .wrap{padding:0 12px 60px}
+  section.step{padding:18px;border-radius:20px}
+  .hero{padding:22px 18px;border-radius:22px}
+  .navdots{display:none}
+  .keypad .k{width:52px;height:46px}
+  .chartBox{height:260px}
+  .gauge{width:190px;height:190px}
+  .gauge .pct{font-size:44px}
+}
+
+.pareto svg{width:100%;height:auto;max-width:720px;display:block;margin:0 auto}
+.pareto .pbig{font-size:clamp(20px,2.6vw,26px);font-weight:800;text-align:center;margin:14px 0 6px;letter-spacing:-.01em}
+.pareto .psub{text-align:center;color:var(--ink2);margin:0 0 22px}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:860px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:540px){.pgrid{grid-template-columns:1fr}}
+.pc{padding:16px;border-radius:18px;background:var(--bg);transition:transform .2s}
+.pc:hover{transform:translateY(-3px)}
+.pc .ic{font-size:30px;line-height:1}
+.pc b{display:block;margin:8px 0 8px;font-size:16px}
+.mb{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);margin:5px 0}
+.mb span{width:112px;flex:none}
+.mb .t{flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.mb .t i{display:block;height:100%;border-radius:5px;background:var(--grad)}
+.pc p{margin:10px 0 0;font-size:14px;color:var(--ink2)}
+.pHow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:16px}
+@media (max-width:820px){.pHow{grid-template-columns:1fr}}
+.pHow .box{padding:18px;border-radius:18px;background:var(--bg)}
+.pHow h3{margin:0 0 10px;font-size:17px}
+.pHow ol{margin:0;padding-left:20px;color:var(--ink2)}
+.pHow li{margin-bottom:6px}
+.pHow .warn{border:2px dashed var(--line2);background:transparent}
+.pLink{margin-top:16px;padding:16px 18px;border-radius:18px;background:var(--chip);color:var(--chipInk);font-size:16px}
+.reveal.in .mb .t i{animation:growW 1.2s cubic-bezier(.2,.7,.2,1) both}
+@keyframes growW{from{width:0}}
+.reveal.in .pb{transform-box:fill-box;transform-origin:left center;animation:growX 1s cubic-bezier(.2,.7,.2,1) both}
+.reveal.in .pb2{animation-delay:.5s}
+.reveal.in .pf{animation:fadeIn .8s .9s both}
+@keyframes growX{from{transform:scaleX(0)}}
+@keyframes fadeIn{from{opacity:0}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="in">
+  <div class="brand">Monte Carlo <span>na żywo</span></div>
+  <nav class="navdots" aria-label="Kroki">
+    <a href="#s0">0</a><a href="#s1">1</a><a href="#s2">2</a><a href="#s3">3</a><a href="#s4">4</a><a href="#s5">5</a><a href="#s6">6</a><a href="#s7">7</a><a href="#s8">8</a><a href="#s9">9</a>
+  </nav>
+  <button class="small" id="presentBtn" title="Skrót: P">Tryb prezentacji</button>
+  <button class="small" id="fxBtn">Efekty: wł.</button>
+  <button class="small" id="themeBtn">Motyw: automatyczny</button>
+</div></div>
+
+<div class="wrap">
+
+<header class="hero">
+  <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+  <div>
+    <div class="kicker">Dawid Drapała · Wioletta Dziurlikowska</div>
+    <h1>Zdążysz? Sprawdźmy <span class="gt">10 000 przyszłości</span></h1>
+    <p class="lead">„Dam radę na spokojnie” to plan oparty na przeczuciu. Dziś zrobimy inaczej: weźmiemy prawdziwe dane, rzucimy kostką tysiące razy i zobaczymy, jaka jest szansa, że się uda. Tak działa <b>symulacja Monte Carlo</b>.</p>
+  </div>
+  <div class="galtonWrap" aria-hidden="true"><canvas id="galton"></canvas><span class="galtonCap">Każdy rzut to jedna losowa próba</span></div>
+</header>
+
+<section class="step reveal" id="s0">
+  <div class="stepHead"><div class="num">0</div><div><h2>Wybierz swoją historię</h2><p>Każdy kierunek, ten sam problem: coś trzeba skończyć przed terminem. Wybierzcie scenariusz, który jest Wam najbliżej.</p></div></div>
+  <div class="scGrid" id="scGrid"></div>
+</section>
+
+<section class="step reveal" id="s1">
+  <div class="stepHead"><div class="num">1</div><div><h2>Twoje tempo</h2><p id="s1sub"></p></div></div>
+  <div class="chips" id="chips" aria-live="polite"></div>
+  <div class="keypad" id="keypad"></div>
+  <div class="row" style="margin-top:12px">
+    <input type="number" id="customVal" placeholder="inna liczba" style="width:140px" aria-label="Inna wartość">
+    <button id="addCustom">Dodaj</button>
+    <button id="randHist">Losuj historię</button>
+    <button id="exampleHist">Przykład</button>
+    <button id="clearHist">Wyczyść</button>
+  </div>
+  <div class="err" id="histErr"></div>
+  <p class="hint">Kliknięcie w wartość na liście usuwa ją. Pytaj salę: „Ile wam wyszło wczoraj?” – i dopisuj kolejne liczby.</p>
+  <div class="tiles" style="margin-top:14px">
+    <div class="tile"><div class="l">Średnio</div><div class="v" id="stAvg">–</div><div class="s" id="stAvgS"></div></div>
+    <div class="tile"><div class="l">Zmienność</div><div class="v" id="stSd">–</div><div class="s">jak bardzo skaczą wyniki</div></div>
+    <div class="tile"><div class="l">Historia</div><div class="v" id="stN">–</div><div class="s" id="stNS"></div></div>
+  </div>
+</section>
+
+<section class="step reveal" id="s2">
+  <div class="stepHead"><div class="num">2</div><div><h2>Cel i termin</h2><p id="s2sub"></p></div></div>
+  <div class="grid2">
+    <div class="slider">
+      <div class="sliderHead"><span id="targetLbl">Do zrobienia</span><b id="targetOut">–</b></div>
+      <input type="range" id="target" aria-label="Cel">
+    </div>
+    <div class="slider">
+      <div class="sliderHead"><span id="dlLbl">Termin za</span><b id="dlOut">–</b></div>
+      <input type="range" id="dl" aria-label="Termin">
+      <div class="hint" id="dlDate"></div>
+    </div>
+  </div>
+  <div class="naiveCard">
+    <div class="t">Co mówi zwykła średnia</div>
+    <div class="big" id="naiveBig">–</div>
+    <div id="naiveSmall" class="muted"></div>
+  </div>
+</section>
+
+<section class="step reveal" id="s3">
+  <div class="stepHead"><div class="num">3</div><div><h2>Zakłady sali</h2><p>Zanim cokolwiek policzymy: kiedy według Was to się uda? Dopiszcie kilka zakładów.</p></div></div>
+  <div class="betForm">
+    <label class="f">Imię albo nick<input id="betName" maxlength="18" placeholder="np. Ola"></label>
+    <label class="f" id="betDateLbl">Kiedy skończysz?<input id="betDate" type="date"></label>
+    <button class="primary" id="addBet">Dodaj zakład</button>
+  </div>
+  <div class="err" id="betErr"></div>
+  <div class="bets" id="bets"></div>
+</section>
+
+<section class="step reveal" id="s4">
+  <div class="stepHead"><div class="num">4</div><div><h2>Zagrajmy jedną przyszłość</h2><p id="s4sub"></p></div></div>
+  <div class="game">
+    <div class="dieCard">
+      <div class="die" id="die">?</div>
+      <div class="gameInfo" id="gameInfo">Kliknij „Losuj”, żeby zobaczyć pierwszy wynik.</div>
+      <div class="row" style="justify-content:center">
+        <button class="primary" id="stepBtn">Losuj</button>
+        <button id="finishBtn">Dokończ</button>
+        <button id="newGameBtn">Od nowa</button>
+      </div>
+    </div>
+    <div><div class="chartBox sm"><canvas id="gameChart" role="img" aria-label="Przebieg jednej losowej przyszłości"></canvas></div></div>
+  </div>
+  <div class="result" id="gameResult"></div>
+</section>
+
+<section class="step reveal" id="s5">
+  <div class="stepHead"><div class="num">5</div><div><h2>A teraz 10 000 przyszłości</h2><p>Jedna przyszłość to anegdota. Tysiące przyszłości to statystyka. Zobaczmy, jak często się udaje.</p></div></div>
+  <div class="row" style="margin-bottom:16px">
+    <button id="run1">1 przyszłość</button>
+    <button id="run100">100 przyszłości</button>
+    <button class="primary big" id="run10k">10 000 przyszłości</button>
+  </div>
+  <div class="simTop">
+    <div class="gauge" id="gauge"><div class="in"><div class="pct" id="gPct">?</div><div class="cap" id="gCap">szansa, że zdążysz</div></div></div>
+    <div>
+      <p class="answer" id="simAnswer">Kliknij, żeby odpalić symulację.</p>
+      <div class="tiles">
+        <div class="tile"><div class="l">P50 · rzut monetą</div><div class="v" id="p50">–</div><div class="s" id="p50s"></div></div>
+        <div class="tile hl"><div class="l">P85 · na to się umawiasz</div><div class="v" id="p85">–</div><div class="s" id="p85s"></div></div>
+        <div class="tile"><div class="l">P95 · bezpieczny zapas</div><div class="v" id="p95">–</div><div class="s" id="p95s"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><b style="background:var(--accent)"></b>bezpiecznie (min. 85% przyszłości)</span>
+    <span><b style="background:var(--accent2)"></b>realnie (50–85%)</span>
+    <span><b style="background:var(--risk)"></b>ryzykownie (poniżej 50%)</span>
+    <span><i style="border-color:var(--mark)"></i>termin</span>
+    <span><i style="border-color:var(--naive)"></i>zwykła średnia</span>
+    <span><i style="border-color:var(--guess)"></i>Wasza jedna przyszłość</span>
+    <span><i class="d"></i>P85</span>
+  </div>
+  <div class="chartBox"><canvas id="simChart" role="img" aria-label="Histogram: kiedy kończy się 10 000 przyszłości"></canvas><div class="tip" id="simTip"></div></div>
+  <div class="prog"><span id="progTxt">Gotowe</span><div class="bar"><i id="progBar"></i></div></div>
+  <h3 style="margin:22px 0 8px">Jak wypadły Wasze zakłady?</h3>
+  <div style="overflow-x:auto"><table class="tbl" id="betTable"></table></div>
+</section>
+
+<section class="step reveal" id="s6">
+  <div class="stepHead"><div class="num">6</div><div><h2>Plot twist: ta sama średnia, inny styl</h2><p>Porównajmy Twoje tempo z dwiema osobami o tej samej średniej: jedna robi po trochu codziennie, druga zrywami.</p></div></div>
+  <button class="primary" id="twistBtn">Pokaż porównanie</button>
+  <div id="twistOut" style="margin-top:16px" hidden>
+    <div class="twistCards" id="twistCards"></div>
+    <p class="result" id="twistNote"></p>
+    <div class="chartBox sm"><canvas id="twistChart" role="img" aria-label="Szansa ukończenia w czasie dla trzech stylów"></canvas></div>
+    <p class="hint">Linia pokazuje, jaki procent przyszłości jest już skończony danego dnia. Im bardziej stroma, tym bardziej przewidywalny styl.</p>
+  </div>
+</section>
+
+<section class="step reveal" id="s7">
+  <div class="stepHead"><div class="num">7</div><div><h2>Szybki quiz</h2><p>Kliknijcie odpowiedź, a strona powie, czy macie rację.</p></div></div>
+  <div class="quiz" id="quiz"></div>
+</section>
+
+<section class="step reveal" id="s8">
+  <div class="stepHead"><div class="num">8</div><div><h2>Gdzie spotkasz Monte Carlo na swoim kierunku</h2><p>Ta sama metoda pracuje w bardzo różnych dziedzinach – wszędzie tam, gdzie przyszłość jest niepewna.</p></div></div>
+  <div class="fields">
+    <div class="fld"><div class="ic">💹</div><b>Finanse i ekonomia</b><p>Ile może stracić portfel inwestycyjny w złym roku i jak często.</p></div>
+    <div class="fld"><div class="ic">🏗️</div><b>Budownictwo i architektura</b><p>Czy budowa skończy się przed zimą, skoro każdy etap może się opóźnić.</p></div>
+    <div class="fld"><div class="ic">🧬</div><b>Medycyna i biotechnologia</b><p>Planowanie badań klinicznych i rozprzestrzenianie się chorób.</p></div>
+    <div class="fld"><div class="ic">⚛️</div><b>Fizyka i chemia</b><p>Tor cząstek, promieniowanie, zachowanie cząsteczek – tu metoda się narodziła.</p></div>
+    <div class="fld"><div class="ic">🌍</div><b>Klimat i środowisko</b><p>Scenariusze pogody i klimatu jako tysiące możliwych przyszłości.</p></div>
+    <div class="fld"><div class="ic">🚚</div><b>Logistyka i zarządzanie</b><p>Ile towaru trzymać w magazynie, żeby go nie zabrakło.</p></div>
+    <div class="fld"><div class="ic">💻</div><b>IT i zespoły programistów</b><p>Na kiedy można obiecać nową wersję aplikacji – zamiast zgadywać.</p></div>
+    <div class="fld"><div class="ic">⚽</div><b>Sport i e-sport</b><p>Szanse drużyn w turnieju na podstawie tysięcy rozegranych symulacji.</p></div>
+  </div>
+</section>
+
+<section class="step reveal pareto" id="s9">
+  <div class="stepHead"><div class="num">9</div><div><h2>Bonus: zasada Pareto, czyli 80/20</h2><p>Co zrobić, gdy symulacja mówi, że wszystkiego nie zdążysz? Zacząć od tego, co daje najwięcej.</p></div></div>
+  <svg viewBox="0 0 640 230" role="img" aria-label="Około 20 procent wysiłku daje około 80 procent efektu">
+    <polygon class="pf" points="120,96 220,96 520,150 120,150" style="fill:var(--accent);opacity:.18"/>
+    <polygon class="pf" points="220,96 620,96 620,150 520,150" style="fill:var(--risk);opacity:.45"/>
+    <text x="108" y="80" text-anchor="end" style="fill:var(--ink);font:700 16px system-ui,sans-serif">Wysiłek</text>
+    <text x="108" y="98" text-anchor="end" style="fill:var(--muted);font:12px system-ui,sans-serif">czas, praca</text>
+    <rect class="pb" x="120" y="52" width="100" height="44" rx="8" style="fill:var(--accent)"/>
+    <rect class="pb" x="222" y="52" width="398" height="44" rx="8" style="fill:var(--risk)"/>
+    <text x="170" y="80" text-anchor="middle" style="fill:var(--onAccent);font:800 18px system-ui,sans-serif">20%</text>
+    <text x="421" y="80" text-anchor="middle" style="fill:var(--ink2);font:700 16px system-ui,sans-serif">80%</text>
+    <text x="108" y="182" text-anchor="end" style="fill:var(--ink);font:700 16px system-ui,sans-serif">Efekt</text>
+    <text x="108" y="200" text-anchor="end" style="fill:var(--muted);font:12px system-ui,sans-serif">rezultat, punkty</text>
+    <rect class="pb pb2" x="120" y="150" width="398" height="44" rx="8" style="fill:var(--accent)"/>
+    <rect class="pb pb2" x="520" y="150" width="100" height="44" rx="8" style="fill:var(--risk)"/>
+    <text x="319" y="178" text-anchor="middle" style="fill:var(--onAccent);font:800 18px system-ui,sans-serif">80%</text>
+    <text x="570" y="178" text-anchor="middle" style="fill:var(--ink2);font:700 16px system-ui,sans-serif">20%</text>
+    <text x="170" y="36" text-anchor="middle" style="fill:var(--accent);font:700 13px system-ui,sans-serif">to, co najważniejsze</text>
+    <text x="421" y="36" text-anchor="middle" style="fill:var(--muted);font:700 13px system-ui,sans-serif">cała reszta</text>
+  </svg>
+  <p class="pbig">Około 20% działań daje około 80% efektów.</p>
+  <p class="psub">Zasada Pareto mówi, że efekty prawie nigdy nie rozkładają się równo. Mała część rzeczy robi większość roboty.</p>
+  <div class="pgrid"><div class="pc"><div class="ic">👕</div><b>Szafa</b><div class="mb"><span>20% ubrań</span><div class="t"><i style="width:20%"></i></div></div><div class="mb"><span>80% noszenia</span><div class="t"><i style="width:80%"></i></div></div><p>Masz pełną szafę, a i tak w kółko nosisz kilka ulubionych rzeczy.</p></div><div class="pc"><div class="ic">📱</div><b>Telefon</b><div class="mb"><span>kilka aplikacji</span><div class="t"><i style="width:20%"></i></div></div><div class="mb"><span>większość czasu</span><div class="t"><i style="width:80%"></i></div></div><p>Spośród kilkudziesięciu aplikacji większość czasu zjadają dwie, trzy.</p></div><div class="pc"><div class="ic">📚</div><b>Sesja</b><div class="mb"><span>najważniejsze tematy</span><div class="t"><i style="width:20%"></i></div></div><div class="mb"><span>większość punktów</span><div class="t"><i style="width:80%"></i></div></div><p>Kilka kluczowych zagadnień zwykle daje najwięcej punktów na egzaminie.</p></div><div class="pc"><div class="ic">🛒</div><b>Zakupy</b><div class="mb"><span>kilka produktów</span><div class="t"><i style="width:20%"></i></div></div><div class="mb"><span>większość koszyka</span><div class="t"><i style="width:80%"></i></div></div><p>Co tydzień kupujesz głównie te same kilka rzeczy.</p></div><div class="pc"><div class="ic">💬</div><b>Czat grupy</b><div class="mb"><span>kilka osób</span><div class="t"><i style="width:20%"></i></div></div><div class="mb"><span>większość wiadomości</span><div class="t"><i style="width:80%"></i></div></div><p>Na grupowym czacie zwykle pisze kilka osób, reszta czyta.</p></div><div class="pc"><div class="ic">🧹</div><b>Sprzątanie</b><div class="mb"><span>najbardziej widoczne miejsca</span><div class="t"><i style="width:20%"></i></div></div><div class="mb"><span>większość efektu</span><div class="t"><i style="width:80%"></i></div></div><p>Pościelone łóżko i pusty stół robią więcej niż mycie listew.</p></div></div>
+  <div class="pHow">
+    <div class="box">
+      <h3>Jak to wykorzystać – w 3 krokach</h3>
+      <ol>
+        <li>Wypisz wszystko, co masz do zrobienia.</li>
+        <li>Zaznacz kilka rzeczy, które dadzą najwięcej – np. tematy, które na pewno będą na egzaminie.</li>
+        <li>Zrób je najpierw. Resztę – jeśli starczy czasu.</li>
+      </ol>
+    </div>
+    <div class="box warn">
+      <h3>Uważaj</h3>
+      <ol style="list-style:none;padding-left:0">
+        <li><b>To reguła kciuka, nie prawo fizyki.</b> Czasem wychodzi 70/30, czasem 90/10 – ważne, że jest nierówno.</li>
+        <li><b>20 i 80 nie muszą razem dawać 100.</b> Równie dobrze może być 10% wysiłku i 70% efektu – chodzi o to, że jest nierówno.</li>
+        <li><b>Reszta też ma znaczenie.</b> Pareto mówi, od czego zacząć, a nie co wolno pominąć.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="pLink"><b>Monte Carlo + Pareto:</b> symulacja mówi, ile realnie zdążysz. Pareto podpowiada, co zrobić w tym czasie. Jeśli z 40 zagadnień zdążysz z 30, nie rób wszystkich po trochu – zacznij od tych, które dadzą najwięcej punktów.</div>
+</section>
+
+<p class="foot">Dawid Drapała · Wioletta Dziurlikowska · wszystko liczy się w Twojej przeglądarce, bez internetu</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const DAY=864e5,MAXK=3000;
+const nf=new Intl.NumberFormat('pl-PL'),nf1=new Intl.NumberFormat('pl-PL',{minimumFractionDigits:1,maximumFractionDigits:1});
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let PRES=false;const fs=n=>Math.round(n*(PRES?1.15:1));
+function plural(n,f){if(!Number.isInteger(n))return f[3];const a=Math.abs(n)%10,b=Math.abs(n)%100;return n===1?f[0]:(a>=2&&a<=4&&!(b>=12&&b<=14))?f[1]:f[2];}
+const UNITS={d:{f:['dzień','dni','dni','dnia'],adv:'dziennie',loc:'dniach',per:'dzień',days:1},w:{f:['tydzień','tygodnie','tygodni','tygodnia'],adv:'tygodniowo',loc:'tygodniach',per:'tydzień',days:7}};
+const SCEN={
+  sesja:{icon:'📚',name:'Sesja',tag:'zagadnienia na egzamin',item:['zagadnienie','zagadnienia','zagadnień','zagadnienia'],verb:'przerobić',dlName:'egzamin',dlAcc:'egzaminu',u:'d',hist:[2,4,0,3,5,1,3,0,4,2],target:40,tMin:10,tMax:150,tStep:1,dl:17,dlMax:60,keys:[0,1,2,3,4,5,6,8],gen:[2.5,10]},
+  dyplom:{icon:'🎓',name:'Praca dyplomowa',tag:'strony do napisania',item:['strona','strony','stron','strony'],verb:'napisać',dlName:'oddanie pracy',dlAcc:'oddania pracy',u:'d',hist:[0,2,1,0,3,4,0,1,2,5],target:50,tMin:10,tMax:150,tStep:1,dl:30,dlMax:120,keys:[0,1,2,3,4,5,6,8],gen:[1.8,12]},
+  kasa:{icon:'🎪',name:'Kasa na festiwal',tag:'odkładanie co tydzień',item:['zł','zł','zł','zł'],verb:'odłożyć',dlName:'wyjazd',dlAcc:'wyjazdu',u:'w',hist:[120,80,0,150,60,200,90,0,110,140],target:1200,tMin:200,tMax:5000,tStep:50,dl:14,dlMax:52,keys:[0,50,100,150,200,250],gen:[100,10]},
+  projekt:{icon:'💻',name:'Projekt zespołowy',tag:'zadania przed demo',item:['zadanie','zadania','zadań','zadania'],verb:'zrobić',dlName:'demo projektu',dlAcc:'demo',u:'d',hist:[1,3,2,0,4,2,1,3,0,2],target:30,tMin:5,tMax:120,tStep:1,dl:16,dlMax:60,keys:[0,1,2,3,4,5],gen:[1.8,10]},
+  serial:{icon:'📺',name:'Serial przed premierą',tag:'zaległe odcinki',item:['odcinek','odcinki','odcinków','odcinka'],verb:'obejrzeć',dlName:'premiera sezonu',dlAcc:'premiery',u:'d',hist:[0,3,1,0,5,2,0,4,1,2],target:30,tMin:5,tMax:120,tStep:1,dl:14,dlMax:60,keys:[0,1,2,3,4,5,6],gen:[1.8,10]},
+  bieg:{icon:'🏃',name:'Trening do biegu',tag:'kilometry przed startem',item:['km','km','km','km'],verb:'przebiec',dlName:'start biegu',dlAcc:'startu',u:'w',hist:[10,15,0,12,18,8,20,14,0,16],target:150,tMin:20,tMax:600,tStep:5,dl:15,dlMax:40,keys:[0,5,10,15,20,25],gen:[12,10]}
+};
+let SC=SCEN.sesja,U=UNITS.d,hist=[],target=40,dl=17,bets=[],FX=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const today=new Date();today.setHours(0,0,0,0);
+const it=n=>plural(n,SC.item),un=n=>plural(n,U.f);
+const dateAt=k=>{const d=new Date(today);d.setDate(d.getDate()+Math.round(k*U.days));return d;};
+const fmtD=(d,long)=>d.toLocaleDateString('pl-PL',{day:'numeric',month:long?'long':'short',year:long?'numeric':undefined});
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10);};
+const avg=h=>h.reduce((a,b)=>a+b,0)/h.length;
+const sdv=h=>{if(h.length<2)return 0;const m=avg(h);return Math.sqrt(h.reduce((a,b)=>a+(b-m)**2,0)/(h.length-1));};
+const fmtV=v=>Number.isInteger(v)?nf.format(v):nf1.format(v);
+function fmtPct(s){if(s<=0)return '0%';if(s<0.01)return '<1%';if(s>=1)return '100%';if(s>0.99)return '>99%';return Math.round(s*100)+'%';}
+function rating(s){return s>=.85?{k:'safe',l:'bezpieczny',c:css('--accent')}:s>=.5?{k:'real',l:'realny',c:css('--accent2')}:{k:'risky',l:'ryzykowny',c:css('--risk')};}
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function genValues(n,m,cv,step){
+  const q=step||1;let h;
+  do{h=Array.from({length:n},()=>Math.max(0,Math.round((m+gauss()*m*cv)/q)*q));}while(h.every(x=>x===0));
+  let diff=Math.round(m*n/q)*q-h.reduce((a,b)=>a+b,0),g=0;
+  while(Math.abs(diff)>=q&&g++<100000){const i=Math.floor(Math.random()*n);if(diff>0){h[i]+=q;diff-=q;}else if(h[i]>=q){h[i]-=q;diff+=q;}}
+  return h;
+}
+const keyStep=()=>SC.keys[1]-SC.keys[0]||1;
+function fitMean(h,m,q){let diff=Math.round(m*h.length/q)*q-h.reduce((a,b)=>a+b,0),g=0;const nz=h.map((v,i)=>i).filter(i=>h[i]>0);const pool=nz.length?nz:h.map((v,i)=>i);
+  while(Math.abs(diff)>=q&&g++<100000){const i=pool[Math.floor(Math.random()*pool.length)];if(diff>0){h[i]+=q;diff-=q;}else if(h[i]>=q){h[i]-=q;diff+=q;}}return h;}
+
+/* ---------- step 0 ---------- */
+function renderScen(){
+  $('scGrid').innerHTML=Object.entries(SCEN).map(([k,s])=>'<button class="sc'+(s===SC?' sel':'')+'" data-k="'+k+'"><span class="ic">'+s.icon+'</span><b>'+s.name+'</b><span>'+s.tag+'</span></button>').join('');
+  $('scGrid').querySelectorAll('.sc').forEach(b=>b.onclick=()=>{selectScen(b.dataset.k);});
+}
+function selectScen(k){
+  SC=SCEN[k];U=UNITS[SC.u];hist=SC.hist.slice();target=SC.target;dl=SC.dl;bets=[];$('twistOut').hidden=true;TW=null;
+  $('target').min=SC.tMin;$('target').max=SC.tMax;$('target').step=SC.tStep;$('target').value=target;
+  $('dl').min=1;$('dl').max=SC.dlMax;$('dl').step=1;$('dl').value=dl;
+  renderScen();renderTexts();renderHist();renderTarget();resetSim();resetGame();
+}
+function renderTexts(){
+  $('s1sub').textContent='Ile '+SC.item[2]+' udało Ci się '+SC.verb+' w kolejnych '+U.loc+'? Każda liczba to jeden '+U.per+'. Zero też się liczy.';
+  $('s2sub').textContent='Ile '+SC.item[2]+' trzeba '+SC.verb+' i ile czasu zostało do '+SC.dlAcc+'.';
+  $('targetLbl').textContent='Do '+(SC.verb==='odłożyć'?'odłożenia':SC.verb==='przebiec'?'przebiegnięcia':'zrobienia');
+  $('dlLbl').textContent=SC.dlName.charAt(0).toUpperCase()+SC.dlName.slice(1)+' za';
+  $('betDateLbl').firstChild.textContent='Kiedy się uda?';
+  $('s4sub').textContent='Każdy '+U.per+' to losowanie jednej liczby z Twojej historii – jak rzut kostką, na której zamiast oczek są Twoje wyniki. Losujemy, aż cel zostanie osiągnięty.';
+  $('keypad').innerHTML='<span class="muted" style="margin-right:4px">Dodaj '+U.per+':</span>'+SC.keys.map(v=>'<button class="k" data-v="'+v+'">'+v+'</button>').join('');
+  $('keypad').querySelectorAll('.k').forEach(b=>b.onclick=()=>addVal(Number(b.dataset.v)));
+}
+
+/* ---------- step 1 ---------- */
+function addVal(v){$('histErr').textContent='';if(hist.length>=60){$('histErr').textContent='Maksymalnie 60 wartości.';return;}hist.push(v);renderHist(true);}
+function renderHist(added){
+  const c=$('chips');
+  c.innerHTML=hist.length?hist.map((v,i)=>'<button class="chipv" data-i="'+i+'" title="Usuń">'+fmtV(v)+'</button>').join(''):'<span class="muted">Brak danych – dodaj kilka liczb.</span>';
+  c.querySelectorAll('.chipv').forEach(b=>b.onclick=()=>{hist.splice(Number(b.dataset.i),1);renderHist();});
+  if(added&&FX){const last=c.lastElementChild;if(last){last.classList.add('hit');}}
+  const ok=hist.length&&hist.some(x=>x>0);
+  $('stAvg').textContent=ok?fmtV(Math.round(avg(hist)*10)/10):'–';
+  $('stAvgS').textContent=ok?it(1.5)+' '+U.adv:'';
+  $('stSd').textContent=ok?'±'+nf1.format(sdv(hist)):'–';
+  $('stN').textContent=hist.length?hist.length+' '+un(hist.length):'–';
+  $('stNS').textContent=hist.length<7?'warto mieć co najmniej 7':'wystarczy na start';
+  renderTarget();resetSim(true);resetGame();
+}
+$('addCustom').onclick=()=>{const v=Number($('customVal').value);if($('customVal').value===''||!(v>=0)){$('histErr').textContent='Podaj liczbę 0 lub większą.';return;}addVal(v);$('customVal').value='';};
+$('customVal').addEventListener('keydown',e=>{if(e.key==='Enter')$('addCustom').click();});
+$('randHist').onclick=()=>{hist=genValues(SC.gen[1],SC.gen[0],0.6,keyStep()>1?keyStep()/5:1);renderHist();};
+$('exampleHist').onclick=()=>{hist=SC.hist.slice();renderHist();};
+$('clearHist').onclick=()=>{hist=[];renderHist();};
+
+/* ---------- step 2 ---------- */
+function naive(){if(!hist.length||!hist.some(x=>x>0))return null;const a=avg(hist);return {a,k:target/a};}
+function renderTarget(){
+  target=Number($('target').value);dl=Number($('dl').value);
+  $('targetOut').textContent=fmtV(target)+' '+it(target);
+  $('dlOut').textContent=dl+' '+un(dl);
+  $('dlDate').textContent=SC.dlName.charAt(0).toUpperCase()+SC.dlName.slice(1)+': '+fmtD(dateAt(dl),true);
+  const n=naive();
+  if(!n){$('naiveBig').textContent='Dodaj dane w kroku 1.';$('naiveSmall').textContent='';return;}
+  const diff=dl-n.k;
+  $('naiveBig').textContent=fmtV(target)+' ÷ '+nf1.format(n.a)+' = '+nf1.format(n.k)+' '+un(1.5)+' → '+fmtD(dateAt(n.k),true);
+  $('naiveSmall').textContent=diff>=0?'Wychodzi, że zdążysz z zapasem '+nf1.format(diff)+' '+un(1.5)+'. Brzmi dobrze… ale czy na pewno? Sprawdźmy w kroku 4 i 5.':'Wychodzi, że zabraknie '+nf1.format(-diff)+' '+un(1.5)+'. Ale może jednak jest szansa? Sprawdźmy w kroku 4 i 5.';
+}
+$('target').addEventListener('input',()=>{renderTarget();resetSim(true);resetGame();});
+$('dl').addEventListener('input',()=>{renderTarget();if(S.done)renderSim();drawGame();});
+
+/* ---------- step 3 ---------- */
+function betK(b){return Math.max(0,Math.round((new Date(b.date+'T00:00:00')-today)/DAY/U.days));}
+function renderBets(win){
+  $('bets').innerHTML=bets.length?bets.map((b,i)=>'<span class="bet'+(win&&win.includes(i)?' win':'')+'">'+(win&&win.includes(i)?'🏆 ':'')+b.name+' · '+fmtD(new Date(b.date+'T00:00:00'))+'<button aria-label="Usuń zakład" data-i="'+i+'">×</button></span>').join(''):'<span class="muted">Jeszcze nikt nie obstawił.</span>';
+  $('bets').querySelectorAll('button').forEach(x=>x.onclick=()=>{bets.splice(Number(x.dataset.i),1);renderBets();renderBetTable();});
+}
+$('addBet').onclick=()=>{
+  $('betErr').textContent='';
+  const n=$('betName').value.trim(),d=$('betDate').value;
+  if(!n){$('betErr').textContent='Wpisz imię albo nick.';return;}
+  if(!d){$('betErr').textContent='Wybierz datę.';return;}
+  if(new Date(d+'T00:00:00')<=today){$('betErr').textContent='Data musi być w przyszłości.';return;}
+  if(bets.length>=12){$('betErr').textContent='Maksymalnie 12 zakładów.';return;}
+  bets.push({name:n.replace(/[<>&"]/g,''),date:d});$('betName').value='';renderBets();renderBetTable();$('betName').focus();
+};
+$('betName').addEventListener('keydown',e=>{if(e.key==='Enter')$('betDate').focus();});
+
+/* ---------- canvas helpers ---------- */
+function setup(cv){const box=cv.parentElement;const W=box.clientWidth,H=box.clientHeight;if(!W)return null;const dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);return {c,W,H};}
+function font(c,n,b){c.font=(b?'700 ':'')+fs(n)+'px system-ui,-apple-system,"Segoe UI",sans-serif';}
+function niceStep(raw){if(raw<=1)return 1;const p=Math.pow(10,Math.floor(Math.log10(raw)));const n=raw/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p;}
+function yAxis(c,max,L,T,ch,W,R,lbl,fmt){
+  const step=niceStep(max/5),top=Math.ceil(max/step)*step||1;font(c,12);c.textAlign='right';c.textBaseline='middle';
+  for(let y=0;y<=top+1e-9;y+=step){const py=T+ch-(y/top)*ch;c.strokeStyle=y===0?css('--line2'):css('--line');c.lineWidth=1;c.beginPath();c.moveTo(L,Math.round(py)+.5);c.lineTo(W-R,Math.round(py)+.5);c.stroke();c.fillStyle=css('--muted');c.fillText(fmt?fmt(y):nf.format(y),L-8,py);}
+  if(lbl){c.save();c.translate(fs(13),T+ch/2);c.rotate(-Math.PI/2);c.textAlign='center';c.fillText(lbl,0,0);c.restore();}
+  return top;
+}
+function vline(c,x,T,B,col,label,dash,lvl,L,W,R){
+  c.strokeStyle=col;c.lineWidth=dash?1.3:2.5;c.setLineDash(dash?[5,4]:[]);c.beginPath();c.moveTo(Math.round(x)+.5,T-4-lvl*fs(16));c.lineTo(Math.round(x)+.5,B);c.stroke();c.setLineDash([]);
+  font(c,12,true);const tw=c.measureText(label).width;const tx=Math.max(L+tw/2,Math.min(W-R-tw/2,x));const ty=T-6-lvl*fs(16);
+  c.fillStyle=css('--card');c.fillRect(tx-tw/2-3,ty-fs(14),tw+6,fs(15));c.fillStyle=col;c.textAlign='center';c.textBaseline='bottom';c.fillText(label,tx,ty);
+}
+function roundTop(c,x,y,w,h,r){if(h<=0)return;r=Math.min(r,h);c.beginPath();c.moveTo(x,y+h);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h);c.closePath();c.fill();}
+
+/* ---------- step 4: one future ---------- */
+const G={path:[],picks:[],done:false};
+function canPlay(){$('histErr').textContent='';if(!hist.length||!hist.some(x=>x>0)){$('histErr').textContent='Dodaj w kroku 1 przynajmniej jedną liczbę większą od zera.';location.hash='#s1';return false;}return true;}
+function resetGame(){G.path=[];G.picks=[];G.done=false;$('die').innerHTML='?';$('gameInfo').textContent='Kliknij „Losuj”, żeby zobaczyć pierwszy wynik.';$('gameResult').innerHTML='';$('stepBtn').disabled=false;renderBets();drawGame();}
+function stepGame(anim){
+  if(G.done||!canPlay())return;
+  if(!G.path.length)G.path=[target];
+  const i=Math.floor(Math.random()*hist.length),v=hist[i];G.picks.push(v);
+  const left=Math.max(0,G.path[G.path.length-1]-v);G.path.push(left);
+  if(anim!==false){
+    const d=$('die');d.classList.remove('roll');void d.offsetWidth;d.classList.add('roll');d.innerHTML=fmtV(v)+'<small>'+(SC.item[0]==='zł'||SC.item[0]==='km'?SC.item[0]:'')+'</small>';
+    const chip=$('chips').querySelector('[data-i="'+i+'"]');if(chip&&FX){chip.classList.remove('hit');void chip.offsetWidth;chip.classList.add('hit');}
+  }
+  const k=G.path.length-1;
+  $('gameInfo').innerHTML=U.per.charAt(0).toUpperCase()+U.per.slice(1)+' '+k+': +'+fmtV(v)+' '+it(v)+'. Zostało <b>'+fmtV(left)+'</b>.';
+  if(left<=0||k>=MAXK)finishGame();
+  if(anim!==false)drawGame();
+}
+function finishGame(){
+  if(!G.done&&G.path.length&&G.path[G.path.length-1]>0){while(G.path[G.path.length-1]>0&&G.path.length<MAXK)stepGame(false);}
+  if(!G.path.length)return;
+  G.done=true;$('stepBtn').disabled=true;
+  const k=G.path.length-1,ok=k<=dl;
+  $('die').innerHTML=ok?'✓':'✗';
+  let t='W tej przyszłości cel osiągnięty po <b>'+k+' '+un(k)+'</b> ('+fmtD(dateAt(k),true)+') – '+(ok?'udało się zdążyć do '+SC.dlAcc+' 🎉':'nie udało się zdążyć do '+SC.dlAcc+' 😬')+'.';
+  let win=null;
+  if(bets.length){const ds=bets.map(b=>Math.abs(betK(b)-k)),m=Math.min(...ds);win=ds.map((d,i)=>d===m?i:-1).filter(i=>i>=0);t+=' Najbliżej był'+(win.length>1?'y zakłady':' zakład')+': <b>'+win.map(i=>bets[i].name).join(', ')+'</b>.';}
+  t+=' Ale to tylko jedna przyszłość – czy to był fart? Sprawdźmy w kroku 5.';
+  $('gameResult').innerHTML=t;renderBets(win);drawGame();if(S.done)renderSim();
+  if(FX){const r=$('die').getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,ok?90:30);}
+}
+function drawGame(){
+  const g=setup($('gameChart'));if(!g)return;const {c,W,H}=g;
+  const L=fs(56),R=14,T=fs(34),B=fs(40),cw=W-L-R,ch=H-T-B;
+  const xMax=Math.max(dl+2,G.path.length+1,Math.ceil((naive()||{k:dl}).k*1.4));
+  const top=yAxis(c,target,L,T,ch,W,R,'zostało');
+  const X=k=>L+(k/xMax)*cw,Y=v=>T+ch-(v/top)*ch;
+  font(c,12);c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';
+  const xs=niceStep(xMax/10);for(let k=0;k<=xMax;k+=xs)c.fillText(k,X(k),T+ch+6);
+  c.fillText(U.f[2]+' od dziś',L+cw/2,T+ch+fs(22));
+  const n=naive();
+  if(n){c.strokeStyle=css('--naive');c.lineWidth=2;c.setLineDash([6,5]);c.beginPath();c.moveTo(X(0),Y(target));c.lineTo(X(n.k),Y(0));c.stroke();c.setLineDash([]);}
+  vline(c,X(dl),T,T+ch,css('--mark'),'termin',false,0,L,W,R);
+  if(n)vline(c,X(n.k),T,T+ch,css('--naive'),'średnia',false,1,L,W,R);
+  if(G.path.length>1){
+    c.strokeStyle=css('--guess');c.lineWidth=3;c.lineJoin='round';c.beginPath();G.path.forEach((v,k)=>{k?c.lineTo(X(k),Y(v)):c.moveTo(X(k),Y(v));});c.stroke();
+    const k=G.path.length-1;c.fillStyle=css('--guess');c.beginPath();c.arc(X(k),Y(G.path[k]),5,0,Math.PI*2);c.fill();
+  }else{font(c,14);c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='middle';c.fillText('Zielona przerywana linia: plan „ze średniej”',L+cw/2,T+ch/2);}
+}
+$('stepBtn').onclick=()=>stepGame();
+$('finishBtn').onclick=()=>{if(!canPlay())return;if(!G.path.length)stepGame();finishGame();};
+$('newGameBtn').onclick=resetGame;
+
+/* ---------- step 5: 10 000 futures ---------- */
+const S={counts:new Map(),done:0,target:0,anim:null,bars:[]};
+function simOne(h){let left=target,k=0;while(left>0&&k<MAXK){left-=h[Math.floor(Math.random()*h.length)];k++;}return k;}
+function resetSim(soft){if(S.anim){cancelAnimationFrame(S.anim);S.anim=null;}S.counts=new Map();S.done=0;$('gauge').style.setProperty('--p',0);$('gPct').textContent='?';$('simAnswer').textContent=soft?'Dane się zmieniły – odpal symulację jeszcze raz.':'Kliknij, żeby odpalić symulację.';['p50','p85','p95','p50s','p85s','p95s'].forEach(i=>$(i).textContent=i.endsWith('s')?'':'–');$('progTxt').textContent='Gotowe';$('progBar').style.width='0';$('betTable').innerHTML='';drawSim();}
+function qUp(q){if(!S.done)return null;const k=[...S.counts.keys()].sort((a,b)=>a-b);const need=Math.ceil(q*S.done);let a=0;for(const x of k){a+=S.counts.get(x);if(a>=need)return x;}return k[k.length-1];}
+function shUp(v){let a=0;S.counts.forEach((n,k)=>{if(k<=v)a+=n;});return S.done?a/S.done:0;}
+function runSim(N){
+  if(!canPlay())return;
+  if(S.anim)cancelAnimationFrame(S.anim);
+  S.counts=new Map();S.done=0;S.target=N;
+  const h=hist.slice();const frames=N<=1?1:Math.min(120,N);let f=0;
+  $('gPct').textContent='…';$('simAnswer').textContent='Losujemy przyszłości…';['p50','p85','p95'].forEach(i=>$(i).textContent='…');['p50s','p85s','p95s'].forEach(i=>$(i).textContent='');$('betTable').innerHTML='';
+  const tick=()=>{f++;const goal=Math.round(N*Math.pow(f/frames,2));while(S.done<goal){const k=simOne(h);S.counts.set(k,(S.counts.get(k)||0)+1);S.done++;}
+    $('progTxt').textContent='Przyszłości: '+nf.format(S.done)+' / '+nf.format(N);$('progBar').style.width=(S.done/N*100)+'%';
+    $('gauge').style.setProperty('--p',Math.round(shUp(dl)*100));
+    drawSim();if(S.done<N)S.anim=requestAnimationFrame(tick);else{S.anim=null;renderSim(true);}};
+  S.anim=requestAnimationFrame(tick);
+}
+function renderSim(fresh){
+  if(!S.done)return;
+  const p=shUp(dl);$('gauge').style.setProperty('--p',Math.round(p*100));$('gPct').textContent=fmtPct(p);$('gCap').textContent='szansa, że zdążysz do '+SC.dlAcc;
+  const p50=qUp(.5),p85=qUp(.85),p95=qUp(.95);
+  [['p50',p50],['p85',p85],['p95',p95]].forEach(([id,k])=>{$(id).textContent=fmtD(dateAt(k));$(id+'s').textContent=k+' '+un(k);});
+  const n=naive();const ns=n?shUp(Math.floor(n.k)):0;
+  let t='W <b>'+fmtPct(p)+'</b> przyszłości udaje się zdążyć do '+SC.dlAcc+' ('+fmtD(dateAt(dl),true)+'). ';
+  t+=S.done>=100?'Zwykła średnia daje '+fmtPct(ns)+' szans – '+(ns<.4?'mniej niż rzut monetą':ns<.65?'to rzut monetą':'nieźle')+'. Data, na którą możesz się bezpiecznie umówić (P85): <b>'+fmtD(dateAt(p85),true)+'</b>.':'Za mało przyszłości, żeby wyciągać wnioski – odpal 10 000.';
+  $('simAnswer').innerHTML=t;
+  $('progTxt').textContent='Przyszłości: '+nf.format(S.done);
+  drawSim();renderBetTable();
+  if(fresh&&FX&&S.done>=1000){const r=$('gauge').getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0)burst(r.left+r.width/2,r.top+r.height/2,80);}
+}
+function renderBetTable(){
+  const t=$('betTable');if(!S.done||!bets.length){t.innerHTML=S.done&&!bets.length?'<tr><td class="muted">Brak zakładów – dodajcie je w kroku 3.</td></tr>':'';return;}
+  const rows=bets.map(b=>{const k=betK(b),s=shUp(k);return {b,k,s};}).sort((a,b)=>a.k-b.k);
+  t.innerHTML='<thead><tr><th>Kto</th><th>Zakład</th><th class="n">Szansa</th><th>Ocena</th></tr></thead><tbody>'+rows.map(r=>{const q=rating(r.s);return '<tr><td><b>'+r.b.name+'</b></td><td>'+fmtD(new Date(r.b.date+'T00:00:00'),true)+'</td><td class="n">'+fmtPct(r.s)+'</td><td><span class="tag '+q.k+'">'+q.l+'</span></td></tr>';}).join('')+'</tbody>';
+}
+function drawSim(){
+  const g=setup($('simChart'));if(!g)return;const {c,W,H}=g;
+  const L=fs(58),R=14,T=fs(56),B=fs(42),cw=W-L-R,ch=H-T-B;S.bars=[];
+  if(!S.done){font(c,15);c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='middle';c.fillText('Tu pojawią się tysiące przyszłości',W/2,H/2);return;}
+  const keys=[...S.counts.keys()].sort((a,b)=>a-b);let min=keys[0],max=keys[keys.length-1];
+  const n=naive();const gk=G.done?G.path.length-1:null;
+  [dl,n?n.k:null,gk].forEach(v=>{if(v!=null){min=Math.min(min,Math.floor(v));max=Math.max(max,Math.ceil(v));}});
+  const nb=max-min+1;let mx=0;S.counts.forEach(v=>{if(v>mx)mx=v;});
+  const top=yAxis(c,mx,L,T,ch,W,R,'przyszłości');
+  const slot=cw/nb,bw=Math.max(2,Math.min(fs(40),slot-3)),every=Math.ceil(nb/Math.max(4,Math.min(16,cw/fs(36))));
+  const X=v=>L+(v-min)*slot+slot/2;
+  font(c,12);c.textAlign='center';c.textBaseline='top';
+  for(let v=min;v<=max;v++){const cnt=S.counts.get(v)||0,i=v-min,x=L+i*slot+(slot-bw)/2,h=cnt/top*ch;c.fillStyle=S.anim?css('--accent2'):rating(shUp(v)).c;roundTop(c,x,T+ch-h,bw,h,Math.min(4,bw/2));S.bars.push({x,w:bw,y:T+ch-h,v,cnt});if(i%every===0){c.fillStyle=css('--muted');c.fillText(v,X(v),T+ch+6);}}
+  c.fillStyle=css('--muted');c.fillText(U.f[2]+' do celu',L+cw/2,T+ch+fs(24));
+  if(S.anim)return;
+  const marks=[{v:dl,l:'termin',c:css('--mark')}];
+  if(n)marks.push({v:n.k,l:'średnia',c:css('--naive')});
+  if(gk!=null)marks.push({v:gk,l:'Wasza przyszłość',c:css('--guess')});
+  if(S.done>=20)marks.push({v:qUp(.85),l:'P85',c:css('--ink'),d:true});
+  marks.sort((a,b)=>a.v-b.v);let used=[];
+  marks.forEach(m=>{const x=X(m.v);let lvl=0;while(used.some(u=>u.l===lvl&&Math.abs(u.x-x)<70))lvl++;used.push({x,l:lvl});vline(c,x,T,T+ch,m.c,m.l,m.d,lvl,L,W,R);});
+}
+const tip=$('simTip');
+$('simChart').addEventListener('pointermove',e=>{
+  const r=$('simChart').getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;const b=S.bars.find(b=>b.cnt&&mx>=b.x-1&&mx<=b.x+b.w+1);
+  if(!b||S.anim){tip.style.display='none';return;}
+  tip.style.display='block';tip.textContent=fmtD(dateAt(b.v))+' ('+b.v+' '+un(b.v)+'): do tego dnia kończy się '+fmtPct(shUp(b.v))+' przyszłości';
+  const w=tip.offsetWidth,Wb=$('simChart').parentElement.clientWidth;tip.style.left=Math.max(w/2+4,Math.min(Wb-w/2-4,b.x+b.w/2))+'px';tip.style.top=Math.min(my,b.y)+'px';
+});
+$('simChart').addEventListener('pointerleave',()=>{tip.style.display='none';});
+$('run1').onclick=()=>runSim(1);$('run100').onclick=()=>runSim(100);$('run10k').onclick=()=>runSim(10000);
+
+/* ---------- step 6: twist ---------- */
+function cdf(h,N){const m=new Map();for(let i=0;i<N;i++){const k=simOne(h);m.set(k,(m.get(k)||0)+1);}const keys=[...m.keys()].sort((a,b)=>a-b);let a=0;const pts=keys.map(k=>{a+=m.get(k);return [k,a/N];});const at=v=>{let s=0;for(const [k,p] of pts){if(k<=v)s=p;else break;}return s;};const q=x=>{for(const [k,p] of pts)if(p>=x)return k;return keys[keys.length-1];};return {pts,at,q};}
+let TW=null;
+$('twistBtn').onclick=()=>{
+  if(!canPlay())return;
+  const n=hist.length>=5?hist.length:10,m=avg(hist),st=keyStep()>1?keyStep()/5:1;
+  const ref=Math.max(sdv(hist),0.3*m);
+  let sys,chaos,g=0;
+  do{sys=genValues(n,m,0.12,st);}while(sdv(sys)>Math.min(0.25*m,0.6*ref)&&g++<300);
+  g=0;
+  do{chaos=Array.from({length:n},()=>Math.random()<0.5?0:Math.max(st,Math.round(m*(1.4+Math.random()*1.4)/st)*st));chaos=fitMean(chaos,m,st);}while(sdv(chaos)<Math.max(1.5*ref,0.9*m)&&g++<300);
+  const sets=[{name:'Twoje tempo',h:hist.slice(),col:css('--s1')},{name:'Po trochu codziennie',h:sys,col:css('--s2')},{name:'Zrywami',h:chaos,col:css('--s3')}];
+  sets.forEach(s=>{s.r=cdf(s.h,6000);});
+  TW=sets;$('twistOut').hidden=false;
+  $('twistCards').innerHTML=sets.map(s=>'<div class="tc" style="border-top-color:'+s.col+'"><div class="n">'+s.name+'</div><div class="s">średnio '+nf1.format(avg(s.h))+' · zmienność ±'+nf1.format(sdv(s.h))+'</div><div class="v">'+fmtPct(s.r.at(dl))+'</div><div class="s">szansy, że zdążysz do '+SC.dlAcc+' · P85: '+fmtD(dateAt(s.r.q(.85)))+'</div></div>').join('');
+  const p85s=sets.map(x=>x.r.q(.85)),ch=sets.map(x=>x.r.at(dl));
+  let note='Przy tej samej średniej bezpieczna data (P85) wypada najwcześniej przy równym rytmie ('+fmtD(dateAt(p85s[1]))+'), a najpóźniej przy zrywach ('+fmtD(dateAt(p85s[2]))+'). Różnica: '+(p85s[2]-p85s[1])+' '+un(p85s[2]-p85s[1])+'.';
+  if(ch[1]<ch[2])note+=' Ciekawostka: termin jest tu wcześniej, niż wychodzi ze średniej. Wtedy równy rytm prawie na pewno nie zdąży, a zrywy dają szansę na szczęśliwy przypadek – ale to loteria, nie plan.';
+  $('twistNote').textContent=note;
+  drawTwist();
+};
+function drawTwist(){
+  if(!TW)return;const g=setup($('twistChart'));if(!g)return;const {c,W,H}=g;
+  const L=fs(52),R=14,T=fs(30),B=fs(40),cw=W-L-R,ch=H-T-B;
+  let xmin=Infinity,xmax=0;TW.forEach(s=>{xmin=Math.min(xmin,s.r.pts[0][0]);xmax=Math.max(xmax,s.r.pts[s.r.pts.length-1][0]);});xmin=Math.max(0,Math.min(xmin,dl)-1);xmax=Math.max(xmax,dl)+1;
+  yAxis(c,1,L,T,ch,W,R,'',v=>Math.round(v*100)+'%');
+  const X=k=>L+(k-xmin)/(xmax-xmin)*cw,Y=p=>T+ch-p*ch;
+  font(c,12);c.fillStyle=css('--muted');c.textAlign='center';c.textBaseline='top';const xs=niceStep((xmax-xmin)/10);for(let k=Math.ceil(xmin/xs)*xs;k<=xmax;k+=xs)c.fillText(k,X(k),T+ch+6);c.fillText(U.f[2]+' od dziś',L+cw/2,T+ch+fs(22));
+  c.strokeStyle=css('--ink');c.setLineDash([4,4]);c.lineWidth=1;c.beginPath();c.moveTo(L,Y(.85));c.lineTo(W-R,Y(.85));c.stroke();c.setLineDash([]);font(c,11,true);c.fillStyle=css('--ink');c.textAlign='left';c.textBaseline='bottom';c.fillText('85%',L+4,Y(.85)-2);
+  vline(c,X(dl),T,T+ch,css('--mark'),'termin',false,0,L,W,R);
+  TW.forEach(s=>{c.strokeStyle=s.col;c.lineWidth=3;c.lineJoin='round';c.beginPath();c.moveTo(X(xmin),Y(0));s.r.pts.forEach(([k,p],i)=>{const prev=i?s.r.pts[i-1][1]:0;c.lineTo(X(k),Y(prev));c.lineTo(X(k),Y(p));});c.lineTo(X(xmax),Y(1));c.stroke();});
+}
+
+/* ---------- step 7: quiz ---------- */
+const QUIZ=[
+  {q:'Plan oparty na zwykłej średniej to najczęściej…',o:['prawie pewniak','mniej więcej rzut monetą','pewna porażka'],a:1,e:'Średnia leży w środku rozkładu, więc mniej więcej połowa przyszłości kończy się później. Dlatego do umawiania się bierzemy P85.'},
+  {q:'Dwie osoby mają tę samą średnią. Która potrzebuje większego zapasu czasu?',o:['ta, która robi po trochu codziennie','ta, która działa zrywami','obie tyle samo'],a:1,e:'Zrywy oznaczają dużą zmienność. Rozkład jest szerszy, więc bezpieczna data (P85) wypada później – mimo tej samej średniej.'},
+  {q:'Co znaczy P85?',o:['zrobisz 85% materiału','85% przyszłości kończy się do tej daty','85 dni do końca'],a:1,e:'P85 to najwcześniejsza data, do której kończy się co najmniej 85% symulowanych przyszłości.'},
+  {q:'Dlaczego wynik lekko się zmienia przy każdym kliknięciu?',o:['bo strona ma błąd','bo losujemy – przy 10 000 przyszłości różnice są bardzo małe','bo zależy od internetu'],a:1,e:'To natura losowania. Im więcej przyszłości, tym stabilniejszy wynik – dlatego robimy ich tysiące, a nie kilka.'}
+];
+function renderQuiz(){
+  $('quiz').innerHTML=QUIZ.map((x,i)=>'<div class="q"><h3>'+(i+1)+'. '+x.q+'</h3><div class="opts">'+x.o.map((o,j)=>'<button data-q="'+i+'" data-o="'+j+'">'+o+'</button>').join('')+'</div><div class="ex" id="ex'+i+'"></div></div>').join('');
+  $('quiz').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.q,j=+b.dataset.o,x=QUIZ[i];const box=b.parentElement;box.querySelectorAll('button').forEach((bb,jj)=>{bb.classList.remove('good','bad');if(jj===x.a)bb.classList.add('good');});if(j!==x.a)b.classList.add('bad');$('ex'+i).innerHTML=(j===x.a?'<b>Dobrze!</b> ':'<b>Nie tym razem.</b> ')+x.e;if(j===x.a&&FX){const r=b.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,40);}});
+}
+
+/* ---------- effects, theme, present ---------- */
+const fxCv=document.createElement('canvas');fxCv.id='fxCanvas';document.body.appendChild(fxCv);
+let parts=[],fxRaf=null;
+function burst(x,y,n){
+  const cols=['#2a78d6','#7b4fd6','#d9822b','#1baf7a','#e87ba4','#eda100'];
+  for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,sp=3+Math.random()*7;
+    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-4,life:1,rot:Math.random()*6,vr:(Math.random()-.5)*.4,w:5+Math.random()*6,h:3+Math.random()*4,c:cols[i%cols.length],round:Math.random()<.35});}
+  if(!fxRaf)fxRaf=requestAnimationFrame(fxTick);
+}
+function fxTick(){
+  const dpr=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;
+  if(fxCv.width!==W*dpr||fxCv.height!==H*dpr){fxCv.width=W*dpr;fxCv.height=H*dpr;}
+  const c=fxCv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  parts.forEach(p=>{p.vy+=.22;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;p.life-=.011;
+    c.save();c.globalAlpha=Math.max(0,p.life);c.translate(p.x,p.y);c.rotate(p.rot);c.fillStyle=p.c;
+    if(p.round){c.beginPath();c.arc(0,0,p.h/1.4,0,Math.PI*2);c.fill();}else c.fillRect(-p.w/2,-p.h/2,p.w,p.h);c.restore();});
+  parts=parts.filter(p=>p.life>0&&p.y<H+40);
+  if(parts.length)fxRaf=requestAnimationFrame(fxTick);else{fxRaf=null;c.clearRect(0,0,W,H);}
+}
+
+const galton=(()=>{
+  const cv=$('galton'),box=cv.parentElement;let raf=null,W=0,H=0,visible=true,last=0;
+  let bins=new Array(11).fill(0),roll=null,tokens=[],wait=150,rolls=0,rest={a:5,b:2};
+  const PIPS={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],6:[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]]};
+  const COLS=['#2a78d6','#4a68d6','#6a4fd6','#7b4fd6','#9a5fc0','#b86a9a','#d9822b'];
+  function size(){const dpr=window.devicePixelRatio||1;W=box.clientWidth;H=box.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0);}
+  function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+  function drawDie(c,x,y,s,ang,face,accent){
+    c.save();c.translate(x,y);c.rotate(ang);
+    c.fillStyle='rgba(0,0,0,.10)';rr(c,-s/2+2,-s/2+4,s,s,s*0.2);c.fill();
+    c.fillStyle=css('--card');rr(c,-s/2,-s/2,s,s,s*0.2);c.fill();
+    c.lineWidth=1.5;c.strokeStyle=accent||css('--line2');c.stroke();
+    c.fillStyle=css('--ink');
+    PIPS[face].forEach(([px,py])=>{c.beginPath();c.arc(px*s*0.26,py*s*0.26,s*0.085,0,Math.PI*2);c.fill();});
+    c.restore();
+  }
+  function newRoll(){const sp=rolls<2?0.7:0.32;roll={sp,t:0,dur:900*sp,a:1+Math.floor(Math.random()*6),b:1+Math.floor(Math.random()*6),fa:rest.a,fb:rest.b,flip:0,hold:0,sent:false};}
+  function frame(ts){
+    raf=requestAnimationFrame(frame);
+    if(!visible)return;
+    const dt=Math.min(50,ts-(last||ts));last=ts;
+    if(!W)size();
+    const c=cv.getContext('2d');c.clearRect(0,0,W,H);
+    const s=Math.max(24,Math.min(38,H*0.17)),ground=Math.max(s+34,H*0.42),cx=W/2;
+    const base=H-18,top=ground+s*0.75+14,avail=Math.max(10,base-top);
+    const gap=4,bw=Math.max(6,Math.min(22,(W-40)/11-gap)),x0=cx-(11*(bw+gap)-gap)/2;
+    const maxB=Math.max(...bins,1),unit=Math.min(6,avail/Math.max(maxB,10));
+    for(let i=0;i<11;i++){
+      const h=bins[i]*unit,x=x0+i*(bw+gap);
+      c.fillStyle=COLS[Math.round(Math.abs(i-5)/5*6)];c.globalAlpha=.9;
+      roundTop(c,x,base-h,bw,h,Math.min(3,bw/2));c.globalAlpha=1;
+      c.fillStyle=css('--muted');c.font='10px system-ui,sans-serif';c.textAlign='center';c.textBaseline='top';c.fillText(i+2,x+bw/2,base+3);
+    }
+    c.strokeStyle=css('--line');c.lineWidth=1;c.beginPath();c.moveTo(x0-4,base+.5);c.lineTo(x0+11*(bw+gap),base+.5);c.stroke();
+    let ya=ground,yb=ground,xa=cx-s*0.75,xb=cx+s*0.75,anga=0,angb=0,fa=rest.a,fb=rest.b,accent=null;
+    if(!roll){wait-=dt;if(wait<=0)newRoll();}
+    if(roll){
+      roll.t+=dt;const p=Math.min(1,roll.t/roll.dur);
+      if(p<0.85){roll.flip+=dt;if(roll.flip>75){roll.flip=0;roll.fa=1+Math.floor(Math.random()*6);roll.fb=1+Math.floor(Math.random()*6);}fa=roll.fa;fb=roll.fb;}
+      else{fa=roll.a;fb=roll.b;}
+      if(p>=1){
+        roll.hold+=dt;accent='#7b4fd6';
+        const sum=roll.a+roll.b,al=Math.min(1,roll.hold/150);
+        c.globalAlpha=al;c.fillStyle='#7b4fd6';c.font='600 '+Math.round(s*0.55)+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='bottom';
+        c.fillText(sum,cx,ground-s*0.62-4-al*4);c.globalAlpha=1;
+        if(roll.hold>320*roll.sp&&!roll.sent){roll.sent=true;const i=sum-2;tokens.push({t:0,x0:cx,y0:ground-s*0.6,x1:x0+i*(bw+gap)+bw/2,i,sum});}
+        if(roll.hold>560*roll.sp){rest={a:roll.a,b:roll.b};roll=null;rolls++;wait=rolls<2?150:30;}
+      }
+    }
+    drawDie(c,xa,ya,s,anga,fa,accent);drawDie(c,xb,yb,s,angb,fb,accent);
+    tokens.forEach(k=>{
+      k.t+=dt/300;const q=Math.min(1,k.t);
+      const yEnd=base-bins[k.i]*unit-5;
+      const x=k.x0+(k.x1-k.x0)*q,y=k.y0+(yEnd-k.y0)*q-Math.sin(q*Math.PI)*22;
+      c.fillStyle=COLS[Math.round(Math.abs(k.i-5)/5*6)];c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill();
+      if(q>=1&&!k.done){k.done=true;bins[k.i]++;}
+    });
+    tokens=tokens.filter(k=>!k.done);
+    if(maxB>45){bins=new Array(11).fill(0);rolls=0;}
+  }
+  if('IntersectionObserver' in window)new IntersectionObserver(es=>{visible=es[0].isIntersecting;}).observe(box);
+  window.addEventListener('resize',size);
+  return {start(){if(!raf){last=0;raf=requestAnimationFrame(frame);}},stop(){if(raf)cancelAnimationFrame(raf);raf=null;}};
+})();
+function setFx(on){FX=on;document.body.classList.toggle('nofx',!on);$('fxBtn').textContent='Efekty: '+(on?'wł.':'wył.');if(on)galton.start();else galton.stop();}
+$('fxBtn').onclick=()=>setFx(!FX);
+const THEMES=['auto','light','dark'],TL={auto:'automatyczny',light:'jasny',dark:'ciemny'};let THEME='auto';
+try{const v=localStorage.getItem('mc-live-theme');if(THEMES.includes(v))THEME=v;}catch(e){}
+function applyTheme(t){if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);$('themeBtn').textContent='Motyw: '+TL[t];try{localStorage.setItem('mc-live-theme',t);}catch(e){}requestAnimationFrame(redrawAll);}
+$('themeBtn').onclick=()=>{THEME=THEMES[(THEMES.indexOf(THEME)+1)%3];applyTheme(THEME);};
+function togglePresent(){PRES=!PRES;document.body.classList.toggle('present',PRES);$('presentBtn').classList.toggle('on',PRES);$('presentBtn').textContent=PRES?'Zwykły widok':'Tryb prezentacji';requestAnimationFrame(redrawAll);}
+$('presentBtn').onclick=togglePresent;
+document.addEventListener('keydown',e=>{if((e.key==='p'||e.key==='P')&&!e.ctrlKey&&!e.metaKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))togglePresent();});
+function redrawAll(){drawGame();drawSim();drawTwist();}
+window.addEventListener('resize',redrawAll);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redrawAll);
+const obs='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');obs.unobserve(e.target);}}),{threshold:.06}):null;
+document.querySelectorAll('.reveal').forEach(el=>{if(obs)obs.observe(el);else el.classList.add('in');});
+
+$('betDate').value=iso(new Date(today.getTime()+16*DAY));
+renderQuiz();selectScen('sesja');setFx(FX);applyTheme(THEME);
+</script>
+</body>
+</html>
