@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zdążysz przed egzaminem? Monte Carlo na żywo</title>
+<style>
+:root{
+  --bg:#f7f6f3;--card:#ffffff;--ink:#1a1a18;--ink2:#55534e;--muted:#8a8882;
+  --line:#e2e0d9;--line2:#c8c6bd;--accent:#1f5fae;--accent2:#8dbcf0;--risk:#d3d1c7;
+  --chip:#eef4fc;--chipInk:#174c8a;--danger:#c23b3b;--ok:#1f8a4c;--mark:#d9822b;--guess:#7b4fd6;
+  --s1:#2a78d6;--s2:#eb6834;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141413;--card:#1e1e1c;--ink:#f0efea;--ink2:#c4c2b8;--muted:#8a8882;
+  --line:#2e2e2b;--line2:#45443f;--accent:#6aa8f2;--accent2:#2f5f99;--risk:#45443f;
+  --chip:#1d2a3a;--chipInk:#a9cdf5;--danger:#ee7a7a;--ok:#5cc98a;--mark:#f0a050;--guess:#a78bfa;
+  --s1:#3987e5;--s2:#e0703c;}}
+:root[data-theme=dark]{--bg:#141413;--card:#1e1e1c;--ink:#f0efea;--ink2:#c4c2b8;--muted:#8a8882;
+  --line:#2e2e2b;--line2:#45443f;--accent:#6aa8f2;--accent2:#2f5f99;--risk:#45443f;
+  --chip:#1d2a3a;--chipInk:#a9cdf5;--danger:#ee7a7a;--ok:#5cc98a;--mark:#f0a050;--guess:#a78bfa;
+  --s1:#3987e5;--s2:#e0703c;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 60px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.eyebrow{font-size:14px;font-weight:600;color:var(--accent);margin:0 0 6px;letter-spacing:.02em}
+h1{font-size:34px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+.lead{font-size:18px;color:var(--ink2);margin:0 0 24px;max-width:860px}
+h2{font-size:20px;font-weight:600;margin:0 0 14px}
+h3.sub{font-size:16px;font-weight:600;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.shared{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px;align-items:start;margin-bottom:20px}
+@media (max-width:700px){.shared{grid-template-columns:1fr}}
+.row{grid-column:1/-1;padding-top:16px;border-top:1px dashed var(--line2)}
+.gen{display:grid;grid-template-columns:140px 160px minmax(0,240px) auto;gap:12px 16px;align-items:end}
+@media (max-width:700px){.gen{grid-template-columns:1fr 1fr}}
+.inline{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}
+.inline .field{margin:0}
+.field{margin-bottom:18px}
+.shared .field,.gen .field{margin-bottom:0}
+.field label,.lbl{display:block;font-size:14px;color:var(--ink2);margin-bottom:6px}
+.hint{font-size:12.5px;color:var(--muted);margin-top:4px}
+input[type=text],input[type=number],input[type=date]{width:100%;height:40px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:transparent;color:var(--ink);font-size:15px;font-family:inherit;color-scheme:light dark}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);vertical-align:-3px}
+.rangeRow{display:flex;align-items:center;gap:12px}
+.rangeRow input{flex:1;accent-color:var(--accent)}
+.rangeRow output{font-weight:600;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.presets button{height:30px;padding:0 10px;font-size:13px}
+button{height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--ink);font-size:15px;font-family:inherit;cursor:pointer}
+button:hover{background:var(--line)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{filter:brightness(1.08);background:var(--accent)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) button.primary{color:#0b1a2e}}
+:root[data-theme=dark] button.primary{color:#0b1a2e}
+button.on{background:var(--chip);color:var(--chipInk);border-color:var(--accent)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.err{color:var(--danger);font-size:13px;margin-top:6px}
+.err:empty{display:none}
+select{height:40px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink);font-size:14px;font-family:inherit}
+.gen select{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--chip);color:var(--chipInk);border-radius:8px;padding:4px 4px 4px 10px}
+.chip button{height:24px;width:24px;padding:0;border:0;color:inherit;font-size:16px;line-height:1}
+.mutedtxt{color:var(--muted)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line2);margin-bottom:20px;flex-wrap:wrap}
+.tab{height:46px;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 18px;font-size:16px;color:var(--ink2);background:transparent}
+.tab:hover{background:transparent;color:var(--ink)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.panel[hidden]{display:none}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+@media (max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--bg);border-radius:10px;padding:14px 16px}
+.stat .l{font-size:13px;color:var(--ink2)}
+.stat .v{font-size:24px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat .s{font-size:12.5px;color:var(--muted)}
+.stat.hl{background:var(--chip)}
+.stat.hl .l,.stat.hl .v{color:var(--chipInk)}
+.answer{font-size:17px;margin:0 0 16px;padding:12px 16px;border-left:4px solid var(--accent);background:var(--bg);border-radius:0}
+.answer .g{color:var(--guess);font-weight:600}
+.progress{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--ink2);margin-bottom:10px}
+.progress.stale span{color:var(--mark);font-weight:600}
+.bar{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--ink2);margin:6px 0 8px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend b{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend i.dash{width:18px;border-top:2px dashed var(--ink);display:inline-block}
+.legend i.solid{width:18px;border-top:3px solid;display:inline-block}
+.chartBox{position:relative;width:100%;height:360px}
+.fanBox{position:relative;width:100%;height:300px}
+canvas{width:100%;height:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:6px;white-space:nowrap;max-width:calc(100% - 8px);display:none;transform:translate(-50%,-110%);z-index:2}
+.log{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;color:var(--ink2);background:var(--bg);border-radius:10px;padding:12px 14px;max-height:220px;overflow:auto;margin:0}
+.log .r{padding:3px 0;border-bottom:1px dashed var(--line)}
+.log .r:last-child{border-bottom:0}
+.log .w{color:var(--ink);font-weight:600}
+.secHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:24px 0 10px}
+.secHead h2{margin:0}
+.secHead label{font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:8px}
+.ptable{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
+.ptable th{text-align:left;font-weight:500;font-size:13px;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line2)}
+.ptable td{padding:7px 10px;border-bottom:1px solid var(--line)}
+.ptable td.num,.ptable th.num{text-align:right}
+.ptable .meter{width:34%}
+.ptable .meter span{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.ptable .meter i{display:block;height:100%;border-radius:4px}
+.ptable tr.commit td{background:var(--chip);color:var(--chipInk);font-weight:600}
+.ptable .note{font-size:12px;font-weight:600;margin-left:8px;padding:1px 6px;border-radius:5px;border:1px solid currentColor;white-space:nowrap}
+.ptable .note.n-guess{color:var(--guess)}
+.ptable .note.n-backlog{color:var(--mark)}
+.tag{font-size:12.5px;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.tag.safe{background:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tag.safe{color:#0b1a2e}}
+:root[data-theme=dark] .tag.safe{color:#0b1a2e}
+.tag.real{background:var(--chip);color:var(--chipInk)}
+.tag.risky{background:transparent;color:var(--muted);border:1px solid var(--line2)}
+.tblNote{font-size:13px;color:var(--muted);margin-top:8px}
+.ctable td:first-child{font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:0}
+.team{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.team .tt{display:flex;align-items:center;font-weight:600;margin-bottom:8px}
+.team .inline select{flex:1;min-width:150px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step .n{width:28px;height:28px;border-radius:50%;background:var(--chip);color:var(--chipInk);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;margin-bottom:8px}
+.step h3{font-size:16px;margin:0 0 4px;font-weight:600}
+.step p{font-size:14px;color:var(--ink2);margin:0}
+.trust{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+@media (max-width:900px){.trust{grid-template-columns:1fr}}
+.trust ul{margin:0;padding-left:20px;color:var(--ink2);font-size:15px}
+.trust li{margin-bottom:6px}
+.ok{color:var(--ok)}.no{color:var(--danger)}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+.term{border-bottom:1px dotted currentColor;cursor:help;position:relative}
+.term:hover::after,.term:focus::after{content:attr(data-def);position:absolute;left:0;top:calc(100% + 6px);width:290px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:400;line-height:1.45;padding:8px 10px;border-radius:8px;z-index:20;white-space:normal;text-align:left;letter-spacing:0}
+.gloss{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 28px;margin:0}
+@media (max-width:800px){.gloss{grid-template-columns:1fr}}
+.gloss dt{font-weight:600}
+.gloss dd{margin:0 0 8px;color:var(--ink2);font-size:15px}
+body.present{font-size:18px}
+body.present .wrap{max-width:1440px}
+body.present h1{font-size:44px}
+body.present .lead{font-size:22px}
+body.present h2{font-size:24px}
+body.present .field label,body.present .lbl{font-size:17px}
+body.present input[type=text],body.present input[type=number],body.present input[type=date],body.present select,body.present button{font-size:17px;height:46px}
+body.present .presets button{height:36px;font-size:15px}
+body.present .chip button{height:24px;width:24px;font-size:16px}
+body.present .stat .l{font-size:16px}
+body.present .stat .v{font-size:32px}
+body.present .stat .s{font-size:14px}
+body.present .answer{font-size:21px}
+body.present .legend,body.present .progress{font-size:16px}
+body.present .ptable{font-size:18px}
+body.present .ptable th{font-size:15px}
+body.present .log{font-size:16px}
+body.present .chartBox{height:440px}
+body.present .fanBox{height:380px}
+body.present .grid{grid-template-columns:400px minmax(0,1fr)}
+body.present .hint,body.present .note,body.present .tblNote,body.present .hideInPres{display:none}
+body.present .tab{font-size:19px;height:54px}
+body.present .term:hover::after,body.present .term:focus::after{font-size:16px;width:360px}
+
+:root{--grad:linear-gradient(120deg,#2a78d6 0%,#7b4fd6 55%,#d9822b 100%);--glow:rgba(42,120,214,.35)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--grad:linear-gradient(120deg,#6aa8f2 0%,#a78bfa 55%,#f0a050 100%);--glow:rgba(106,168,242,.35)}}
+:root[data-theme=dark]{--grad:linear-gradient(120deg,#6aa8f2 0%,#a78bfa 55%,#f0a050 100%);--glow:rgba(106,168,242,.35)}
+.hero{position:relative;overflow:hidden;isolation:isolate;border-radius:22px;padding:26px 28px;margin-bottom:22px;background:var(--card);border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:center}
+.hero .blob{position:absolute;z-index:-1;border-radius:50%;filter:blur(70px);opacity:.28;pointer-events:none}
+.hero .b1{width:380px;height:380px;background:#2a78d6;top:-160px;left:-80px;animation:float1 16s ease-in-out infinite}
+.hero .b2{width:320px;height:320px;background:#7b4fd6;bottom:-170px;left:38%;animation:float2 19s ease-in-out infinite}
+.hero .b3{width:260px;height:260px;background:#d9822b;top:-110px;right:-60px;opacity:.18;animation:float1 22s ease-in-out infinite reverse}
+@keyframes float1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(60px,40px) scale(1.15)}}
+@keyframes float2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-70px,-30px) scale(.9)}}
+.hero .lead{margin:0}
+.hero .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.gt{background:var(--grad);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 9s linear infinite}
+@keyframes shine{to{background-position:220% center}}
+.galtonWrap{position:relative;height:230px;border-radius:16px;background:color-mix(in srgb,var(--bg) 70%,transparent);border:1px solid var(--line);overflow:hidden}
+.galtonWrap canvas{position:absolute;inset:0}
+.galtonCap{position:absolute;left:12px;right:12px;top:8px;font-size:11.5px;color:var(--muted);text-align:center}
+button{transition:transform .15s ease,box-shadow .2s ease,background-color .2s ease,border-color .2s ease}
+button:active{transform:scale(.97)}
+button.primary{position:relative;overflow:hidden;background:linear-gradient(120deg,#2a78d6,#6a4fd6);border-color:transparent;color:#fff;box-shadow:0 4px 14px -4px var(--glow)}
+button.primary:hover{transform:translateY(-1px);box-shadow:0 8px 22px -6px var(--glow);filter:none;background:linear-gradient(120deg,#2a78d6,#6a4fd6)}
+button.primary::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);transition:left .6s ease}
+button.primary:hover::after{left:130%}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) button.primary{color:#fff}}
+:root[data-theme=dark] button.primary{color:#fff}
+.card{position:relative;transition:box-shadow .3s ease,border-color .3s ease}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(42,120,214,.07),transparent 45%)}
+.card:hover::before{opacity:1}
+.card:hover{border-color:var(--line2)}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+.tabs{position:relative;border-bottom:1px solid var(--line2)}
+.tab[aria-selected=true]{border-bottom-color:transparent}
+.tabInk{position:absolute;bottom:-1px;height:3px;border-radius:3px;background:var(--grad);transition:left .35s cubic-bezier(.2,.7,.2,1),width .35s cubic-bezier(.2,.7,.2,1)}
+.panel.show{animation:panelIn .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes panelIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.stat{transition:transform .25s ease}
+.stat .v.pop{animation:pop .5s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes pop{0%{transform:scale(.85);opacity:.3}100%{transform:scale(1);opacity:1}}
+.stat.hl{position:relative;overflow:hidden}
+.stat.hl.glow{animation:hlGlow 1.4s ease}
+@keyframes hlGlow{0%{box-shadow:0 0 0 0 var(--glow)}40%{box-shadow:0 0 0 8px rgba(42,120,214,.12)}100%{box-shadow:0 0 0 0 transparent}}
+.answer{transition:border-color .3s}
+.answer.glow{animation:ansGlow 1.2s ease}
+@keyframes ansGlow{0%{background:var(--chip)}100%{background:var(--bg)}}
+.progress.running .bar i{background:linear-gradient(90deg,#2a78d6,#7b4fd6,#d9822b,#2a78d6);background-size:300% 100%;animation:flow 1.2s linear infinite}
+@keyframes flow{to{background-position:300% 0}}
+.ptable.anim tbody tr{animation:rowIn .45s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rowIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.ptable .meter i{transition:width .6s cubic-bezier(.2,.7,.2,1)}
+#fxCanvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
+.tableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+body.nofx *,body.nofx *::before,body.nofx *::after{animation:none!important;transition:none!important}
+body.nofx .reveal{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr)}.galtonWrap{height:180px}}
+@media (max-width:600px){
+  .tip{white-space:normal;width:max-content;text-align:center}
+  .wrap{padding:14px 12px 40px}
+  .hero{padding:18px 16px;border-radius:18px}
+  h1{font-size:27px}
+  .lead{font-size:16px}
+  .card{padding:16px}
+  .shared{gap:14px}
+  .gen{grid-template-columns:1fr 1fr}
+  .gen button{grid-column:1/-1}
+  .inline input[type=date]{width:100%!important}
+  .inline .field{flex:1 1 140px}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .tab{white-space:nowrap;padding:0 12px;font-size:15px}
+  .stats{gap:8px}
+  .stat{padding:10px 12px}
+  .stat .v{font-size:19px}
+  .answer{font-size:15.5px}
+  .chartBox{height:270px}
+  .fanBox{height:230px}
+  .ptable{font-size:13.5px}
+  .ptable td,.ptable th{padding:6px 6px}
+  .ptable .meter{display:none}
+  .steps{grid-template-columns:1fr}
+  .galtonWrap{height:150px}
+}
+.stats.stats3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.meanBox{margin:0 0 16px;padding:14px 18px;border-radius:12px;border:1px solid var(--line2);background:var(--bg)}
+.meanBox .ml{font-size:13px;color:var(--guess);font-weight:600;letter-spacing:.02em}
+.meanBox .mrow{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:2px 0 4px}
+.meanBox .mv{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.meanBox .marrow{font-size:20px;color:var(--guess)}
+.meanBox .ms{font-size:13.5px;color:var(--ink2)}
+.progress.below{margin:10px 0 0}
+body.present .meanBox .mv{font-size:32px}
+body.present .meanBox .ml,body.present .meanBox .ms{font-size:16px}
+@media (max-width:600px){.stats.stats3{grid-template-columns:1fr 1fr 1fr;gap:6px}.stats3 .stat .v{font-size:16px}.meanBox .mv{font-size:19px}}
+.readHint{font-size:14px;color:var(--ink2);margin:10px 0 0;padding:10px 14px;border-radius:10px;background:var(--bg)}
+body.present .readHint{font-size:17px}
+:root{--naive:#0f9d6e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--naive:#3cc99a}}
+:root[data-theme=dark]{--naive:#3cc99a}
+.meanBox .mcols{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;margin-bottom:8px}
+.meanBox .mcol{min-width:0}
+.meanBox .mcol.naive .ml{color:var(--naive)}
+.meanBox .mcol.naive .marrow{color:var(--naive)}
+.meanBox .mcol.p85 .ml,.meanBox .mcol.p85 .marrow{color:var(--accent)}
+.meanBox .mcol.p85 .mv{color:var(--chipInk)}
+.meanBox .mcols .mv{font-size:21px}
+body.present .meanBox .mcols .mv{font-size:26px}
+.meanBox .mf{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.meanBox .mv.small{font-size:20px}
+.ptable .note.n-naive{color:var(--naive)}
+.warn{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--danger);font-size:14px}
+.warn:empty{display:none}
+.chk{display:flex;align-items:flex-start;gap:8px;font-size:14px;color:var(--ink2);margin-top:8px;cursor:pointer}
+.chk input{margin-top:2px;flex:none}
+details.adv{grid-column:1/-1;border-top:1px dashed var(--line2);padding-top:12px}
+details.adv>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--ink);user-select:none}
+details.adv>summary::-webkit-details-marker{display:none}
+details.adv>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--ink2);border-bottom:2px solid var(--ink2);transform:rotate(-45deg);transition:transform .2s;margin-right:4px}
+details.adv[open]>summary::before{transform:rotate(45deg)}
+details.adv>summary .advInfo{font-weight:400;color:var(--muted);font-size:13px}
+details.adv .row{margin-top:14px}
+details.adv .row:first-of-type{border-top:0;padding-top:0}
+@media (max-width:600px){.meanBox .mcols{grid-template-columns:1fr}.meanBox .mv.small{font-size:17px}}
+body.present .meanBox .mf{font-size:15px}
+[hidden]{display:none!important}
+.info{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:var(--chip);color:var(--chipInk);font-size:14px;line-height:1.5}
+.info:empty{display:none}
+.info button{height:auto;padding:3px 10px;margin-left:6px;font-size:13px;border-color:var(--accent);color:var(--chipInk);background:var(--card)}
+body.present .info{font-size:17px}
+.team .chk{margin:0 0 8px}
+.team input[readonly]{background:var(--bg);color:var(--ink2)}
+.ctable{font-size:13.5px}
+.ctable td{white-space:nowrap;padding:7px 6px}
+.ctable th{padding:6px;vertical-align:bottom}
+body.present .ctable{font-size:16px}
+.mini{height:30px;padding:0 10px;font-size:13px}
+.gen2{display:grid;grid-template-columns:1fr 1.3fr auto;gap:8px;align-items:end;margin-top:8px}
+.gen2 .field{margin:0}
+.gen2 select{width:100%}
+.gen2 label{font-size:13px}
+.team .tt{gap:6px;flex-wrap:wrap}
+.panel.running .stat .s{visibility:hidden}
+:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+  <div>
+    <div class="eyebrow">Dawid Drapała, Wioletta Dziurlikowska</div>
+    <h1>Zdążysz przed egzaminem? Sprawdźmy metodą <span class="gt">Monte Carlo</span></h1>
+    <p class="lead">Zamiast mówić „ogarnę to w tydzień”, sprawdzamy, ile zagadnień naprawdę udawało Ci się przerobić w poprzednich dniach nauki. Potem tysiące razy losujemy możliwe kolejne dni (<span class="term" tabindex="0" data-def="Metoda, w której zamiast jednego wyliczenia wykonujemy tysiące losowych przebiegów i patrzymy, jak często pojawia się każdy wynik.">symulacja Monte Carlo</span>) i patrzymy, kiedy kończysz materiał.</p>
+    <div class="actions">
+      <button id="presentBtn" title="Skrót klawiszowy: P">Tryb prezentacji</button>
+      <button id="fxBtn" aria-pressed="true">Efekty: wł.</button>
+      <button id="themeBtn" title="Przełącz motyw: automatyczny, jasny, ciemny">Motyw: automatyczny</button>
+    </div>
+  </div>
+  <div class="galtonWrap" aria-hidden="true"><canvas id="galton"></canvas><span class="galtonCap">Każdy rzut to jedna losowa próba</span></div>
+</header>
+
+<div class="card shared">
+  <div class="field">
+    <label for="hist">Twoja historia nauki: ile zagadnień udało Ci się przerobić w kolejnych dniach (<span class="term" tabindex="0" data-def="Tempo (po angielsku throughput) to liczba rzeczy skończonych w danym okresie, np. 3 zagadnienia dziennie. Nie trzeba niczego szacować – wystarczy policzyć, co faktycznie udało się zrobić.">tempo</span>)</label>
+    <input id="hist" type="text" value="2, 4, 0, 3, 5, 1, 3, 0, 4, 2">
+    <div class="hint">Liczby oddzielone przecinkami, każda to jeden dzień nauki. Zero to dzień, w którym nic nie weszło – też się liczy! Używają ich dwie pierwsze zakładki.</div>
+    <div class="err" id="histErr"></div>
+  </div>
+  <div class="field">
+    <label for="start">Start nauki</label>
+    <input id="start" type="date">
+  </div>
+
+  <details class="adv" id="adv">
+  <summary>Ustawienia dodatkowe <span class="advInfo" id="advInfo">losowanie historii, dni bez nauki, niepewność średniej</span></summary>
+  <div class="row">
+    <div class="gen">
+      <div class="field"><label for="g_weeks">Liczba dni</label><input id="g_weeks" type="number" min="3" max="60" step="1" value="10"></div>
+      <div class="field"><label for="g_avg">Średnio dziennie</label><input id="g_avg" type="number" min="0.5" max="50" step="0.5" value="2.5"></div>
+      <div class="field"><label for="g_var"><span class="term" tabindex="0" data-def="Jak bardzo różnią się wyniki z dnia na dzień. Przy tej samej średniej nauka zrywami daje szerszy rozkład i późniejszą datę, na którą można się umówić.">Zmienność zespołu</span></label>
+        <select id="g_var">
+          <option value="0.2">niska – systematyczny rytm</option>
+          <option value="0.45" selected>średnia</option>
+          <option value="0.8">wysoka – nauka zrywami</option>
+        </select>
+      </div>
+      <button id="g_run" class="primary">Wylosuj historię nauki</button>
+    </div>
+    <div class="err" id="g_err"></div>
+  </div>
+
+  <div class="row">
+    <span class="lbl">Dni bez nauki (wyjazd, juwenalia, inny egzamin)</span>
+    <div class="inline">
+      <div class="field"><label for="off_from">Od</label><input id="off_from" type="date" style="width:170px"></div>
+      <div class="field"><label for="off_to">Do</label><input id="off_to" type="date" style="width:170px"></div>
+      <button id="off_add">Dodaj</button>
+      <button id="off_xmas">Dodaj przerwę świąteczną</button>
+    </div>
+    <div class="err" id="offErr"></div>
+    <div class="chips" id="offList"></div>
+    <div class="hint">W tych dniach nie przerabiasz nic. Jeśli Twoja historia już zawiera takie dni (zera), nie dodawaj ich drugi raz.</div>
+  </div>
+  <div class="row">
+    <label class="chk" style="margin:0"><input type="checkbox" id="paramUnc"> <span><b>Uwzględnij niepewność średniej</b> (bootstrap dwupoziomowy)</span></label>
+    <div class="hint">Kilka dni historii tylko przybliża Twoje prawdziwe tempo. Po włączeniu każda symulacja najpierw losuje „inną wersję” historii (te same dni, losowane z powtórzeniami), a dopiero z niej kolejne dni. Rozkład robi się szerszy – najbardziej przy długiej nauce i krótkiej historii.</div>
+  </div>
+  </details>
+
+</div>
+
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="tabA" aria-controls="panelA" aria-selected="true">Kiedy skończę materiał?</button>
+  <button class="tab" role="tab" id="tabB" aria-controls="panelB" aria-selected="false">Ile zdążę do egzaminu?</button>
+  <button class="tab" role="tab" id="tabC" aria-controls="panelC" aria-selected="false">Systematycznie czy zrywami?</button>
+</div>
+
+<section class="panel" id="panelA" role="tabpanel" aria-labelledby="tabA">
+<div class="grid">
+  <div class="card">
+    <h2>Lista zagadnień – kiedy ją ogarnę?</h2>
+    <div class="field">
+      <label for="a_guess">Zakład sali: kiedy skończysz?</label>
+      <input id="a_guess" type="date">
+      <div class="hint">Zanim klikniesz „Symuluj”, niech sala obstawi datę.</div>
+      <div class="err" id="a_guessErr"></div>
+    </div>
+    <div class="field">
+      <label for="a_backlog">Zagadnienia do przerobienia</label>
+      <div class="rangeRow"><input id="a_backlog" type="range" min="5" max="200" step="1" value="40"><output id="a_backlogOut">40</output></div>
+      <div class="err" id="a_capErr"></div>
+    </div>
+    <div class="field">
+      <label for="a_growthMode"><span class="term" tabindex="0" data-def="Prowadzący lubi dorzucić coś na ostatnim wykładzie. Najlepiej sprawdzić to na poprzednich przedmiotach: (zagadnienia na egzaminie − zagadnienia na pierwszej liście) ÷ zagadnienia na pierwszej liście.">Prowadzący dorzuca materiał</span></label>
+      <select id="a_growthMode" style="width:100%">
+        <option value="none" selected>brak</option>
+        <option value="fixed">stały procent</option>
+        <option value="hist">z poprzednich przedmiotów</option>
+      </select>
+      <div id="a_growthFixed" style="margin-top:10px" hidden>
+        <div class="rangeRow"><input id="a_growth" type="range" min="0" max="100" step="5" value="20" aria-label="Dorzucony materiał w procentach"><output id="a_growthOut">20%</output></div>
+      </div>
+      <div id="a_growthHist" style="margin-top:10px" hidden>
+        <input id="a_growthList" type="text" value="0, 10, 25, 0, 15, -10" aria-label="O ile procent urosła lista zagadnień w poprzednich przedmiotach">
+        <div class="hint">O ile procent urosła lista zagadnień w poprzednich przedmiotach. Wartość ujemna oznacza, że coś wypadło z egzaminu. Każda symulacja losuje jedną wartość z listy.</div>
+        <div class="err" id="a_growthErr"></div>
+      </div>
+    </div>
+    <div class="field">
+      <label for="a_sims">Liczba symulacji</label>
+      <input id="a_sims" type="number" min="1" max="200000" step="1" value="10000">
+      <div class="presets" id="a_presets">
+        <button data-n="1">1</button><button data-n="10">10</button><button data-n="100">100</button>
+        <button data-n="1000">1 000</button><button data-n="10000">10 000</button><button data-n="100000">100 000</button>
+      </div>
+      <div class="err" id="a_simsErr"></div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="a_run">Symuluj</button>
+      <button id="a_one">+1 symulacja</button>
+      <button id="a_reset">Wyczyść</button>
+    </div>
+    <p class="note">Każda symulacja losuje kolejne dni z Twojej historii, aż lista zagadnień spadnie do zera, i zapisuje, ile dni to zajęło.</p>
+  </div>
+  <div class="card">
+    <div class="stats stats3">
+      <div class="stat"><div class="l"><span class="term" tabindex="0" data-def="Percentyl: P85 to najwcześniejszy dzień, do którego kończy się co najmniej 85% symulacji (P50 – połowa, P95 – 95%). Liczymy w pełnych dniach, więc rzeczywista szansa bywa trochę wyższa.">P50</span> · min. 50% pewności</div><div class="v" id="a_p50">–</div><div class="s" id="a_p50s">rzut monetą</div></div>
+      <div class="stat hl"><div class="l">P85 · min. 85% pewności</div><div class="v" id="a_p85">–</div><div class="s" id="a_p85s">na to się umawiasz</div></div>
+      <div class="stat"><div class="l">P95 · min. 95% pewności</div><div class="v" id="a_p95">–</div><div class="s" id="a_p95s">bezpieczny zapas</div></div>
+    </div>
+    <p class="answer" id="a_answer">Uruchom symulację, żeby zobaczyć odpowiedź.</p>
+    <div class="warn" id="a_warn"></div>
+    <div class="info" id="a_info"></div>
+    <div class="meanBox" id="a_meanBox">
+      <div class="mcols">
+        <div class="mcol naive"><div class="ml">Zwykłe wyliczenie ze średniej</div>
+          <div class="mrow"><span class="mv" id="a_naiveW">–</span><span class="marrow" aria-hidden="true">→</span><span class="mv" id="a_naiveD">–</span></div>
+          <div class="mf" id="a_naiveF">zagadnienia ÷ średnia dzienna</div></div>
+        <div class="mcol p85"><div class="ml">P85 – data, na którą możesz się umówić</div>
+          <div class="mrow"><span class="mv" id="a_meanW">–</span><span class="marrow" aria-hidden="true">→</span><span class="mv" id="a_meanD">–</span></div>
+          <div class="mf" id="a_meanF">85% symulacji kończy się do tej daty</div></div>
+      </div>
+      <div class="ms" id="a_meanS">Obie wartości pojawią się po symulacji.</div>
+    </div>
+    <div class="legend">
+      <span><b style="background:var(--accent)"></b>bezpieczny dzień – min. 85% symulacji skończonych</span>
+      <span><b style="background:var(--accent2)"></b>realny – 50–85%</span>
+      <span><b style="background:var(--risk)"></b>ryzykowny – poniżej 50%</span>
+      <span><i class="dash"></i>P50 / P85 / P95</span>
+      <span><i class="solid" style="border-color:var(--naive)"></i>Wyliczenie ze średniej</span>
+      <span><i class="solid" style="border-color:var(--guess)"></i>Zakład sali</span>
+    </div>
+    <div class="chartBox" id="a_box"><canvas id="a_chart" role="img" aria-label="Histogram liczby dni potrzebnych do przerobienia zagadnień"></canvas><div class="tip" id="a_tip"></div></div>
+    <div class="progress below" id="a_prog"><span id="a_progText">Gotowe do startu</span><div class="bar"><i id="a_progBar"></i></div></div>
+
+    <div class="secHead">
+      <h2>Wachlarz symulacji</h2>
+      <label for="a_fanN">Pokaż
+        <select id="a_fanN"><option value="20">20 symulacji</option><option value="50" selected>50 symulacji</option><option value="100">100 symulacji</option></select>
+      </label>
+    </div>
+    <div class="legend">
+      <span><i class="solid" style="border-color:var(--accent2);border-top-width:2px"></i>pojedyncza symulacja – ile zagadnień zostało</span>
+      <span><i class="solid" style="border-color:var(--ink)"></i>ostatnia symulacja</span>
+    </div>
+    <div class="fanBox" id="a_fanBox"><canvas id="a_fan" role="img" aria-label="Linie pozostałych zagadnień dla wielu pojedynczych symulacji"></canvas></div>
+    <p class="tblNote">Każda linia to jedna możliwa przyszłość. Histogram powyżej zlicza, którego dnia linie dotykają zera.</p>
+
+    <div class="secHead">
+      <h2>Pewność zakończenia do daty</h2>
+      <label for="a_period">Okres
+        <select id="a_period">
+          <option value="auto">automatycznie</option>
+          <option value="1">co dzień</option>
+          <option value="2">co 2 dni</option>
+          <option value="7">co tydzień</option>
+        </select>
+      </label>
+    </div>
+    <div class="tableWrap"><table class="ptable" id="a_table"></table></div>
+    <p class="tblNote">Pewność = odsetek symulacji, w których cały materiał był przerobiony najpóźniej danego dnia. Wyróżniony wiersz to pierwszy dzień z co najmniej 85% pewności.</p>
+    <div class="secHead"><h2>Ostatnie symulacje krok po kroku</h2></div>
+    <div class="log" id="a_log"></div>
+    <p class="tblNote">* dzień bez nauki.</p>
+  </div>
+</div>
+</section>
+
+<section class="panel" id="panelB" role="tabpanel" aria-labelledby="tabB" hidden>
+<div class="grid">
+  <div class="card">
+    <h2>Egzamin w kalendarzu – ile zdążę?</h2>
+    <div class="field">
+      <label for="b_date">Data egzaminu</label>
+      <input id="b_date" type="date">
+      <div class="hint" id="b_weeksHint">Liczą się pełne dni nauki przed egzaminem.</div>
+      <div class="err" id="b_guessErr"></div>
+      <div class="err" id="b_dateErr"></div>
+    </div>
+    <div class="field">
+      <label for="b_guess">Zakład sali: ile zagadnień zdążysz?</label>
+      <input id="b_guess" type="number" min="0" step="1" placeholder="np. 30">
+    </div>
+    <div class="field">
+      <label for="b_backlog">Zagadnienia na liście egzaminacyjnej</label>
+      <input id="b_backlog" type="number" min="0" step="1" value="40">
+      <div class="hint">Ile zagadnień jest do przerobienia. Wpisz 0, żeby pominąć.</div>
+      <div class="err" id="b_backlogErr"></div>
+    </div>
+    <div class="field">
+      <label for="b_sims">Liczba symulacji</label>
+      <input id="b_sims" type="number" min="1" max="200000" step="1" value="10000">
+      <div class="presets" id="b_presets">
+        <button data-n="1">1</button><button data-n="10">10</button><button data-n="100">100</button>
+        <button data-n="1000">1 000</button><button data-n="10000">10 000</button><button data-n="100000">100 000</button>
+      </div>
+      <div class="err" id="b_simsErr"></div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="b_run">Symuluj</button>
+      <button id="b_one">+1 symulacja</button>
+      <button id="b_reset">Wyczyść</button>
+    </div>
+    <p class="note">Każda symulacja losuje z Twojej historii tyle dni, ile zostało do egzaminu, i sumuje przerobione zagadnienia.</p>
+  </div>
+  <div class="card">
+    <div class="stats stats3">
+      <div class="stat"><div class="l">min. 50% pewności</div><div class="v" id="b_p50">–</div><div class="s">zagadnień lub więcej</div></div>
+      <div class="stat hl"><div class="l">min. 85% pewności</div><div class="v" id="b_p85">–</div><div class="s">zagadnień lub więcej</div></div>
+      <div class="stat"><div class="l">min. 95% pewności</div><div class="v" id="b_p95">–</div><div class="s">zagadnień lub więcej</div></div>
+    </div>
+    <div class="warn" id="b_warn"></div>
+    <div class="info" id="b_info"></div>
+    <p class="answer" id="b_answer">Uruchom symulację, żeby zobaczyć odpowiedź.</p>
+    <div class="meanBox" id="b_meanBox">
+      <div class="mcols">
+        <div class="mcol naive"><div class="ml">Zwykłe wyliczenie ze średniej</div>
+          <div class="mrow"><span class="mv" id="b_naiveV">–</span></div>
+          <div class="mf" id="b_naiveF">dni × średnia dzienna</div></div>
+        <div class="mcol p85"><div class="ml">P85 – tyle zrobisz prawie na pewno</div>
+          <div class="mrow"><span class="mv" id="b_meanV">–</span></div>
+          <div class="mf" id="b_meanF">85% symulacji robi co najmniej tyle</div></div>
+      </div>
+      <div class="ms" id="b_meanS">Obie wartości pojawią się po symulacji.</div>
+    </div>
+    <div class="legend">
+      <span><b style="background:var(--accent)"></b>bezpieczne – min. 85% szans na tyle lub więcej</span>
+      <span><b style="background:var(--accent2)"></b>realne – 50–85%</span>
+      <span><b style="background:var(--risk)"></b>ryzykowne – poniżej 50%</span>
+      <span><i class="dash"></i>50% / 85% / 95%</span>
+      <span><i class="solid" style="border-color:var(--mark)"></i>cała lista</span>
+      <span><i class="solid" style="border-color:var(--naive)"></i>Wyliczenie ze średniej</span>
+      <span><i class="solid" style="border-color:var(--guess)"></i>Zakład sali</span>
+    </div>
+    <div class="chartBox" id="b_box"><canvas id="b_chart" role="img" aria-label="Histogram liczby zagadnień przerobionych do egzaminu"></canvas><div class="tip" id="b_tip"></div></div>
+    <div class="progress below" id="b_prog"><span id="b_progText">Gotowe do startu</span><div class="bar"><i id="b_progBar"></i></div></div>
+    <p class="readHint"><b>Jak czytać:</b> procent przy linii to suma wszystkich słupków <b>na prawo</b> od niej. Linia 95% stoi tam, gdzie słupki są niskie, bo prawie cała „górka” leży na prawo od niej – w 95% symulacji udało się przerobić co najmniej tyle zagadnień. Najedź na słupek, żeby zobaczyć, które symulacje się liczą.</p>
+
+    <div class="secHead">
+      <h2>Wachlarz symulacji</h2>
+      <label for="b_fanN">Pokaż
+        <select id="b_fanN"><option value="20">20 symulacji</option><option value="50" selected>50 symulacji</option><option value="100">100 symulacji</option></select>
+      </label>
+    </div>
+    <div class="legend">
+      <span><i class="solid" style="border-color:var(--accent2);border-top-width:2px"></i>pojedyncza symulacja – przerobione zagadnienia</span>
+      <span><i class="solid" style="border-color:var(--ink)"></i>ostatnia symulacja</span>
+    </div>
+    <div class="fanBox" id="b_fanBox"><canvas id="b_fan" role="img" aria-label="Linie narastającej liczby przerobionych zagadnień dla wielu symulacji"></canvas></div>
+    <p class="tblNote">Każda linia to jedna możliwa przyszłość. Histogram powyżej zlicza, na jakiej wysokości linie kończą się w dniu egzaminu.</p>
+
+    <div class="secHead">
+      <h2>Pewność zrobienia co najmniej…</h2>
+      <label for="b_step">Krok
+        <select id="b_step">
+          <option value="auto">automatycznie</option>
+          <option value="1">co 1 zagadnienie</option>
+          <option value="2">co 2 zagadnienia</option>
+          <option value="5">co 5 zagadnień</option>
+          <option value="10">co 10 zagadnień</option>
+        </select>
+      </label>
+    </div>
+    <div class="tableWrap"><table class="ptable" id="b_table"></table></div>
+    <p class="tblNote">Pewność = odsetek symulacji, w których do egzaminu udało się przerobić co najmniej tyle zagadnień. Wyróżniony wiersz to największa liczba z co najmniej 85% pewności.</p>
+    <div class="secHead"><h2>Ostatnie symulacje krok po kroku</h2></div>
+    <div class="log" id="b_log"></div>
+    <p class="tblNote">* dzień bez nauki.</p>
+  </div>
+</div>
+</section>
+
+<section class="panel" id="panelC" role="tabpanel" aria-labelledby="tabC" hidden>
+<div class="grid">
+  <div class="card">
+    <h2>Dwa style nauki, ta sama średnia?</h2>
+    <div class="team">
+      <div class="tt"><span class="dot" style="background:var(--s1)"></span>Styl A: systematycznie<button class="mini" id="c_loadMain" style="margin-left:auto">Wczytaj moją historię</button></div>
+      <input id="c_histA" type="text" value="2, 3, 2, 3, 2, 3, 2, 3, 3, 2" aria-label="Styl A: zagadnienia dziennie">
+      <div class="err" id="c_errA"></div>
+      <div class="gen2">
+        <div class="field"><label for="c_avgA">Średnio</label><input id="c_avgA" type="number" min="0.5" max="50" step="0.5" value="2.5"></div>
+        <div class="field"><label for="c_varA">Zmienność</label><select id="c_varA"><option value="0.2" selected>niska</option><option value="0.45">średnia</option><option value="0.8">wysoka</option></select></div>
+        <button id="c_genA">Losuj</button>
+      </div>
+    </div>
+    <div class="team">
+      <div class="tt"><span class="dot" style="background:var(--s2)"></span>Styl B: zrywami</div>
+      <input id="c_histB" type="text" value="0, 6, 0, 1, 7, 0, 0, 5, 6, 0" aria-label="Styl B: zagadnienia dziennie">
+      <div class="err" id="c_errB"></div>
+      <div class="gen2">
+        <div class="field"><label for="c_avgB">Średnio</label><input id="c_avgB" type="number" min="0.5" max="50" step="0.5" value="2.5"></div>
+        <div class="field"><label for="c_varB">Zmienność</label><select id="c_varB"><option value="0.2">niska</option><option value="0.45">średnia</option><option value="0.8" selected>wysoka</option></select></div>
+        <button id="c_genB">Losuj</button>
+      </div>
+      <button class="mini" id="c_sameAvg" style="margin-top:8px">Ustaw średnią jak w stylu A</button>
+    </div>
+    <div class="err" id="c_genErr" style="margin:-6px 0 12px"></div>
+    <div class="field">
+      <label for="c_backlog">Zagadnienia do przerobienia (tyle samo dla obu)</label>
+      <input id="c_backlog" type="number" min="1" max="1000" step="1" value="40">
+      <div class="err" id="c_backlogErr"></div>
+    </div>
+    <div class="field">
+      <label for="c_sims">Liczba symulacji (dla każdego stylu)</label>
+      <input id="c_sims" type="number" min="1" max="200000" step="1" value="10000">
+      <div class="presets" id="c_presets">
+        <button data-n="10">10</button><button data-n="100">100</button><button data-n="1000">1 000</button><button data-n="10000">10 000</button>
+      </div>
+      <div class="err" id="c_simsErr"></div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="c_run">Symuluj</button>
+      <button id="c_reset">Wyczyść</button>
+    </div>
+    <p class="note">Oba style mogą dawać tę samą średnią, a mimo to różnie wypadać przed egzaminem. Wpisz własne liczby albo je wylosuj. Gdy średnie się różnią, różnica jest rozbijana na część wynikającą z tempa i ze zmienności.</p>
+  </div>
+  <div class="card">
+    <div class="warn" id="c_warn"></div>
+    <div class="info" id="c_info"></div>
+    <p class="answer" id="c_answer">Uruchom symulację, żeby porównać style nauki.</p>
+    <div class="progress" id="c_prog"><span id="c_progText">Gotowe do startu</span><div class="bar"><i id="c_progBar"></i></div></div>
+    <div class="legend">
+      <span><b style="background:var(--s1)"></b>Styl A: systematycznie</span>
+      <span><b style="background:var(--s2)"></b>Styl B: zrywami</span>
+      <span><i class="dash"></i>P85 każdego stylu</span>
+    </div>
+    <div class="chartBox" id="c_box"><canvas id="c_chart" role="img" aria-label="Porównanie rozkładów dat dla dwóch stylów nauki"></canvas><div class="tip" id="c_tip"></div></div>
+    <div class="secHead"><h2>Podsumowanie</h2></div>
+    <div class="tableWrap"><table class="ptable ctable" id="c_table"></table></div>
+    <p class="tblNote">Zmienność to odchylenie standardowe z próby dziennych wyników, a w nawiasie zmienność względna (odchylenie ÷ średnia). Różnica B − A: plus oznacza, że przy stylu B kończysz później. „Przez tempo” to część różnicy, która zostaje po wyrównaniu średniej stylu B do A; „przez zmienność” to reszta.</p>
+  </div>
+</div>
+</section>
+
+<div class="card" style="margin-top:20px">
+  <h2>Jak to działa</h2>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><h3>Historia</h3><p>Liczysz, ile zagadnień udało Ci się przerobić w każdym z ostatnich dni. To Twoja „kostka do gry”.</p></div>
+    <div class="step"><div class="n">2</div><h3>Losowanie</h3><p>Dla każdego kolejnego dnia losujemy jeden dzień z historii i odejmujemy jego wynik od listy zagadnień.</p></div>
+    <div class="step"><div class="n">3</div><h3>Powtórzenia</h3><p>Robimy tak tysiące razy. Każdy przebieg to jedna możliwa sesja – jedna linia w wachlarzu.</p></div>
+    <div class="step"><div class="n">4</div><h3>Rozkład</h3><p>Sprawdzamy, do kiedy kończy się 50%, 85% i 95% przebiegów. Tak powstaje data razem z prawdopodobieństwem.</p></div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:20px">
+  <h2>A co to ma wspólnego z pracą w IT?</h2>
+  <p style="margin:0;color:var(--ink2);font-size:16px">Zespoły programistów zadają sobie dokładnie to samo pytanie: „na kiedy to będzie?”. Zamiast zagadnień liczą zadania, zamiast dni – tygodnie, a zamiast egzaminu mają termin wdrożenia. Szefowa nie pyta „ile dni ci zajmie każde zadanie”, tylko „kiedy możemy to obiecać klientowi”. Monte Carlo odpowiada na to tak samo jak tutaj: datą razem z szansą, że się uda.</p>
+</div>
+
+<div class="trust">
+  <div class="card">
+    <h2>Kiedy prognozie można ufać</h2>
+    <ul>
+      <li><span class="ok">✓</span> Uczysz się podobnie jak w dniach z historii.</li>
+      <li><span class="ok">✓</span> Zagadnienia są mniej więcej podobnej wielkości.</li>
+      <li><span class="ok">✓</span> Historia ma co najmniej 7–10 dni nauki.</li>
+      <li><span class="ok">✓</span> Aktualizujesz prognozę co kilka dni na nowych danych.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Kiedy uważać</h2>
+    <ul>
+      <li><span class="no">✗</span> Zmieniasz sposób nauki, np. nagle uczysz się w grupie.</li>
+      <li><span class="no">✗</span> Jedno „zagadnienie” to w praktyce cały rozdział.</li>
+      <li><span class="no">✗</span> Prowadzący dorzuca materiał, a Ty tego nie uwzględniasz.</li>
+      <li><span class="no">✗</span> Wyjazdy, juwenalia albo inne egzaminy w tym samym czasie.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="card" style="margin-top:20px">
+  <h2>Słowniczek</h2>
+  <dl class="gloss">
+    <div><dt>Tempo (throughput)</dt><dd>Liczba rzeczy skończonych w danym okresie, np. zagadnień dziennie. Wystarczy policzyć, co udało się zrobić – bez szacowania.</dd></div>
+    <div><dt>Symulacja Monte Carlo</dt><dd>Tysiące losowych przebiegów zamiast jednego wyliczenia. Wynikiem jest rozkład możliwych wyników, a nie jedna liczba.</dd></div>
+    <div><dt>Percentyl (P50, P85, P95)</dt><dd>P85 to najwcześniejszy dzień, do którego kończy się co najmniej 85% symulacji. Liczymy w pełnych dniach, więc rzeczywista szansa bywa trochę wyższa, np. 87%.</dd></div>
+    <div><dt>Pewność</dt><dd>Odsetek symulacji, które spełniły warunek, np. skończyły materiał do danego dnia. To nie gwarancja, tylko szansa przy założeniu, że będziesz się uczyć podobnie jak dotąd.</dd></div>
+    <div><dt>Zmienność</dt><dd>Jak bardzo dzienne wyniki różnią się od średniej. Nauka zrywami ma dużą zmienność – i późniejszą datę, na którą można się bezpiecznie umówić.</dd></div>
+    <div><dt>Dorzucony materiał</dt><dd>Zagadnienia, które dochodzą w trakcie nauki. Najlepiej sprawdzić na poprzednich przedmiotach, o ile zwykle rosła lista – i losować z tych wartości.</dd></div>
+    <div><dt>Niepewność średniej</dt><dd>Średnia z kilku dni to tylko przybliżenie prawdziwego tempa. Bootstrap dwupoziomowy uwzględnia ten błąd: w każdej symulacji losuje inną wersję historii, a dopiero z niej kolejne dni.</dd></div>
+    <div><dt>Wachlarz symulacji</dt><dd>Linie pojedynczych przebiegów narysowane razem. Pokazuje, jak różnie może potoczyć się nauka przy tym samym tempie.</dd></div>
+  </dl>
+</div>
+
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat('pl-PL');
+const nf1=new Intl.NumberFormat('pl-PL',{minimumFractionDigits:1,maximumFractionDigits:1});
+const nf01=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:1});
+function placeTip(tip,box,x,y){tip.style.left=x+'px';tip.style.top=y+'px';const w=tip.offsetWidth,W=box.clientWidth;tip.style.left=Math.max(w/2+4,Math.min(W-w/2-4,x))+'px';}
+const DAY=864e5;
+const MAXW=1000;
+function avgOf(h){return h.reduce((a,b)=>a+b,0)/h.length;}
+function capMsg(total,h){const w=total/avgOf(h);return w>600?'Przy takim tempie nauka zajęłaby średnio ok. '+nf.format(Math.round(w))+' dni ('+nf1.format(w/365)+' lat). Symulacja ma limit '+MAXW+' dni, więc wynik byłby błędny. Zmniejsz liczbę zagadnień albo sprawdź swoją historię.':'';}
+let PRES=false;
+const fs=n=>Math.round(n*(PRES?1.3:1));
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function iso(d){const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10);}
+function parseD(v){return new Date(v+'T00:00:00');}
+const today=new Date();
+$('start').value=iso(today);
+$('b_date').value=iso(new Date(today.getTime()+17*DAY));
+
+function startDate(){const v=$('start').value;return v?parseD(v):parseD(iso(today));}
+function dateAt(w){const d=startDate();d.setDate(d.getDate()+w);return d;}
+function fmtD(d,long){return d.toLocaleDateString('pl-PL',{day:'numeric',month:long?'long':'short',year:'numeric'});}
+function fmtWeeks(w,long){return fmtD(dateAt(w),long);}
+function hist_pl(n){const a=Math.abs(n)%10,b=Math.abs(n)%100;return n===1?'zagadnienie':(a>=2&&a<=4&&!(b>=12&&b<=14))?'zagadnienia':'zagadnień';}
+function tyg_pl(n){return n===1?'dzień':'dni';}
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function seedOk(){return true;}
+function rngFor(){return Math.random;}
+function seedKey(){return 'r';}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+const pick=(h,r)=>h[Math.floor(r()*h.length)];
+function resample(h,r){let hh;do{hh=h.map(()=>h[Math.floor(r()*h.length)]);}while(hh.every(x=>x===0));return hh;}
+function uncOn(){return $('paramUnc').checked;}
+function horizonMsg(weeks,n,unc){
+  if(!(weeks>3*n))return '';
+  const base='Prognoza sięga ok. '+nf.format(Math.round(weeks))+' '+tyg_pl(Math.round(weeks))+', a historia ma '+n+' '+tyg_pl(n)+'. ';
+  return unc?base+'Niepewność średniej jest uwzględniona, ale wynik i tak traktuj orientacyjnie – zakłada, że będziesz się uczyć tak jak dotąd.'
+    :base+'Losowanie z tak krótkiej historii nie uwzględnia niepewności samego tempa, więc rozkład jest za wąski.<button data-act="unc">Uwzględnij niepewność średniej</button>';
+}
+function eff(t,c,r){if(c>=1)return t;if(c<=0)return 0;const x=t*c,f=Math.floor(x);return f+(r()<x-f?1:0);}
+
+let offRanges=[];
+function capArray(n){
+  const caps=new Array(n).fill(1);
+  if(!offRanges.length)return caps;
+  const rs=offRanges.map(o=>[parseD(o.from).getTime(),parseD(o.to).getTime()]);
+  const st=startDate();
+  for(let i=0;i<n;i++){const t=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i).getTime();if(rs.some(([a,b])=>t>=a&&t<=b))caps[i]=0;}
+  return caps;
+}
+function offKey(){return JSON.stringify(offRanges)+'|'+$('start').value;}
+function renderOff(){
+  const box=$('offList');
+  if(!offRanges.length){box.innerHTML='<span class="mutedtxt">Brak – każdy dzień jest dniem nauki.</span>';return;}
+  box.innerHTML=offRanges.map((o,i)=>'<span class="chip">'+fmtD(parseD(o.from))+' – '+fmtD(parseD(o.to))+'<button aria-label="Usuń okres" data-i="'+i+'">×</button></span>').join('');
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{offRanges.splice(Number(b.dataset.i),1);renderOff();offChanged();});
+}
+function addOff(from,to){
+  $('offErr').textContent='';
+  if(!from||!to){$('offErr').textContent='Wybierz datę początku i końca.';return;}
+  if(parseD(to)<parseD(from)){$('offErr').textContent='Data końca musi być taka sama lub późniejsza niż początku.';return;}
+  if(offRanges.some(o=>o.from===from&&o.to===to)){$('offErr').textContent='Ten okres już jest na liście.';return;}
+  offRanges.push({from,to});offRanges.sort((a,b)=>a.from<b.from?-1:1);renderOff();offChanged();
+}
+$('off_add').onclick=()=>addOff($('off_from').value,$('off_to').value);
+$('off_xmas').onclick=()=>{const y=startDate().getFullYear();addOff(y+'-12-24',(y+1)+'-01-01');};
+['off_from','off_to'].forEach(id=>$(id).addEventListener('input',()=>{$('offErr').textContent='';}));
+
+function readHist(id,errId){
+  $(errId).textContent='';
+  const h=$(id).value.split(/[,;\s]+/).filter(x=>x!=='').map(Number);
+  if(!h.length||h.some(x=>isNaN(x)||x<0||!Number.isInteger(x))){$(errId).textContent='Wpisz liczby całkowite oddzielone przecinkami, np. 3, 5, 2.';return null;}
+  if(h.every(x=>x===0)){$(errId).textContent='Przynajmniej jeden dzień musi mieć przerobione zagadnienia.';return null;}
+  return h;
+}
+function readSims(p){
+  $(p+'_simsErr').textContent='';
+  const n=Number($(p+'_sims').value);
+  if(!Number.isInteger(n)||n<1||n>200000){$(p+'_simsErr').textContent='Podaj liczbę symulacji od 1 do 200 000.';return null;}
+  return n;
+}
+
+function qUp(m,done,q){if(!done)return null;const k=[...m.keys()].sort((a,b)=>a-b);const need=Math.ceil(q*done);let a=0;for(const x of k){a+=m.get(x);if(a>=need)return x;}return k[k.length-1];}
+function qAtLeast(m,done,q){if(!done)return null;const k=[...m.keys()].sort((a,b)=>b-a);const need=Math.ceil(q*done);let a=0;for(const x of k){a+=m.get(x);if(a>=need)return x;}return k[k.length-1];}
+function shUp(m,done,v){let a=0;m.forEach((n,k)=>{if(k<=v)a+=n;});return done?a/done:0;}
+function shAtLeast(m,done,v){let a=0;m.forEach((n,k)=>{if(k>=v)a+=n;});return done?a/done:0;}
+function fmtPct(s){if(s<=0)return '0%';if(s<0.01)return '<1%';if(s>=1)return '100%';if(s>0.99)return '>99%';return Math.round(s*100)+'%';}
+function rating(s){return s>=.85?{k:'safe',label:'bezpieczne',col:css('--accent')}:s>=.5?{k:'real',label:'realne',col:css('--accent2')}:{k:'risky',label:'ryzykowne',col:css('--risk')};}
+
+function niceStep(raw){if(raw<=1)return 1;const p=Math.pow(10,Math.floor(Math.log10(raw)));const n=raw/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p;}
+function roundTop(c,x,y,w,h,r){if(h<=0)return;r=Math.min(r,h);c.beginPath();c.moveTo(x,y+h);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h);c.closePath();c.fill();}
+function setupCanvas(cv,box){
+  const W=box.clientWidth,H=box.clientHeight;if(!W)return null;
+  const dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  return {c,W,H};
+}
+function font(c,n,bold){c.font=(bold?'600 ':'')+fs(n)+'px system-ui,-apple-system,"Segoe UI",sans-serif';}
+function yAxis(c,yMax,padL,padT,ch,W,padR,label){
+  const muted=css('--muted'),line=css('--line'),line2=css('--line2');
+  const step=niceStep(yMax/5);const top=Math.ceil(yMax/step)*step||1;
+  font(c,12);c.textAlign='right';c.textBaseline='middle';
+  for(let y=0;y<=top;y+=step){
+    const py=padT+ch-(y/top)*ch;
+    c.strokeStyle=y===0?line2:line;c.lineWidth=1;
+    c.beginPath();c.moveTo(padL,Math.round(py)+.5);c.lineTo(W-padR,Math.round(py)+.5);c.stroke();
+    c.fillStyle=muted;c.fillText(nf.format(y),padL-8,py);
+  }
+  c.save();c.translate(fs(14),padT+ch/2);c.rotate(-Math.PI/2);c.textAlign='center';c.fillText(label,0,0);c.restore();
+  return top;
+}
+function drawMarks(c,marks,xOf,padL,padT,ch,W,padR,lb){
+  const LB=lb==null?padT:lb;
+  const ink=css('--ink');const used=[];const items=[];
+  marks.forEach(m=>{
+    if(m.v==null)return;const x=xOf(m.v);if(x==null)return;
+    const col=m.color||ink;font(c,12,true);
+    const tw=c.measureText(m.label).width;
+    const tx=Math.max(padL+tw/2,Math.min(W-padR-tw/2,x));
+    let lvl=0;while(used.some(u=>u.lvl===lvl&&Math.abs(u.tx-tx)<(u.tw+tw)/2+6))lvl++;
+    used.push({tx,tw,lvl});items.push({m,x,col,tx,tw,lvl});
+  });
+  items.forEach(({m,x,col,lvl})=>{
+    c.strokeStyle=col;c.lineWidth=m.color?2.5:1.2;c.setLineDash(m.color?[]:[5,4]);
+    c.beginPath();c.moveTo(Math.round(x)+.5,LB-4-lvl*fs(15));c.lineTo(Math.round(x)+.5,padT+ch);c.stroke();c.setLineDash([]);
+  });
+  items.forEach(({m,col,tx,tw,lvl})=>{
+    const ty=LB-6-lvl*fs(15);font(c,12,true);
+    c.fillStyle=css('--card');c.fillRect(tx-tw/2-3,ty-fs(14),tw+6,fs(15));
+    c.fillStyle=col;c.textAlign='center';c.textBaseline='bottom';
+    c.fillText(m.label,tx,ty);
+  });
+}
+
+function drawHist(S){
+  const cv=$(S.p+'_chart'),box=$(S.p+'_box');const g=setupCanvas(cv,box);if(!g)return;const {c,W,H}=g;
+  const arrows=S.done&&S.arrows&&!S.anim?S.arrows():[];
+  const band=arrows.length?arrows.length*fs(24)+6:0;
+  const padL=fs(60),padR=16,padT=fs(52)+band,padB=fs(46),cw=W-padL-padR,ch=H-padT-padB;
+  const muted=css('--muted');S.bars=[];
+  if(!S.done){font(c,14);c.fillStyle=muted;c.textAlign='center';c.textBaseline='middle';c.fillText('Kliknij „Symuluj”',W/2,H/2);return;}
+  const keys=[...S.counts.keys()].sort((a,b)=>a-b);
+  let min=keys[0],max=keys[keys.length-1];
+  const marks=S.anim?[]:S.marks();
+  marks.forEach(m=>{if(m.extend&&m.v!=null){min=Math.min(min,m.v);max=Math.max(max,m.v);}});
+  const nb=max-min+1;let maxC=0;S.counts.forEach(v=>{if(v>maxC)maxC=v;});
+  const top=yAxis(c,maxC,padL,padT,ch,W,padR,'liczba symulacji');
+  const slot=cw/nb,bw=Math.max(2,Math.min(fs(40),slot-3)),labelEvery=Math.ceil(nb/Math.max(4,Math.min(16,cw/fs(36))));
+  const xOf=v=>v<min||v>max?null:padL+(v-min)*slot+slot/2;
+  const hv=S.hoverV;
+  const left=S.hoverDir==='left';
+  if(hv!=null){const x=xOf(hv);c.fillStyle=css('--chip');c.globalAlpha=.6;if(left)c.fillRect(padL,padT,x+slot/2-padL,ch);else c.fillRect(x-slot/2,padT,padL+cw-(x-slot/2),ch);c.globalAlpha=1;}
+  font(c,12);c.textAlign='center';c.textBaseline='top';
+  for(let v=min;v<=max;v++){
+    const n=S.counts.get(v)||0,i=v-min;
+    const x=padL+i*slot+(slot-bw)/2,h=(n/top)*ch,y=padT+ch-h;
+    c.fillStyle=S.color(v);c.globalAlpha=hv!=null&&(left?v>hv:v<hv)?.22:1;roundTop(c,x,y,bw,h,Math.min(4,bw/2));c.globalAlpha=1;
+    S.bars.push({x,w:bw,y,v,n});
+    if(i%labelEvery===0){c.fillStyle=muted;c.fillText(v,padL+i*slot+slot/2,padT+ch+6);}
+  }
+  c.fillStyle=muted;c.fillText(S.xLabel,padL+cw/2,padT+ch+fs(26));
+  const xe=padL+cw-2;
+  const sorted=arrows.filter(a=>a.v!=null&&xOf(a.v)!=null).sort((a,b)=>a.v-b.v);
+  const ink=css('--ink');
+  sorted.forEach((a,i)=>{
+    const x=Math.round(xOf(a.v))+.5,y=fs(12)+i*fs(24);
+    c.strokeStyle=ink;c.lineWidth=1.2;c.setLineDash([5,4]);
+    c.beginPath();c.moveTo(x,y+6);c.lineTo(x,padT+ch);c.stroke();c.setLineDash([]);
+  });
+  drawMarks(c,arrows.length?marks.filter(m=>m.color):marks,xOf,padL,padT,ch,W,padR,padT);
+  sorted.forEach((a,i)=>{
+    const x=Math.round(xOf(a.v))+.5,y=fs(12)+i*fs(24);
+    c.strokeStyle=a.col;c.fillStyle=a.col;c.lineWidth=2.5;
+    c.beginPath();c.moveTo(x,y-6);c.lineTo(x,y+6);c.moveTo(x,y);c.lineTo(xe-7,y);c.stroke();
+    c.beginPath();c.moveTo(xe,y);c.lineTo(xe-9,y-5);c.lineTo(xe-9,y+5);c.closePath();c.fill();
+    font(c,12,true);
+    let txt=W<620?a.short:a.label,tw=c.measureText(txt).width;
+    let lx=x+10;
+    if(lx+tw>xe-14){txt=a.short;tw=c.measureText(txt).width;}
+    if(lx+tw>xe-14)lx=Math.max(padL,x-10-tw);
+    c.fillStyle=css('--card');c.fillRect(lx-5,y-fs(10),tw+10,fs(20));
+    c.fillStyle=ink;c.textAlign='left';c.textBaseline='middle';c.fillText(txt,lx,y+1);
+  });
+}
+
+function drawFan(S){
+  const cv=$(S.p+'_fan'),box=$(S.p+'_fanBox');const g=setupCanvas(cv,box);if(!g)return;const {c,W,H}=g;
+  const padL=fs(60),padR=16,padT=fs(40),padB=fs(46),cw=W-padL-padR,ch=H-padT-padB;
+  const muted=css('--muted');
+  if(!S.paths.length){font(c,14);c.fillStyle=muted;c.textAlign='center';c.textBaseline='middle';c.fillText('Tu pojawią się linie pojedynczych symulacji',W/2,H/2);return;}
+  const N=Number($(S.p+'_fanN').value);const ps=S.paths.slice(0,N);
+  const f=S.fan(ps);
+  const top=yAxis(c,f.yMax,padL,padT,ch,W,padR,f.yLabel);
+  const xMax=Math.max(1,f.xMax);
+  const X=w=>padL+(w/xMax)*cw,Y=v=>padT+ch-(v/top)*ch;
+  const xs=niceStep(xMax/12);
+  font(c,12);c.fillStyle=muted;c.textAlign='center';c.textBaseline='top';
+  for(let w=0;w<=xMax;w+=xs)c.fillText(w,X(w),padT+ch+6);
+  c.fillText('dni od startu',padL+cw/2,padT+ch+fs(26));
+  c.lineJoin='round';c.lineCap='round';
+  c.strokeStyle=css('--accent2');c.globalAlpha=N>=100?.35:N>=50?.5:.7;c.lineWidth=1.5;
+  ps.forEach(pts=>{c.beginPath();pts.forEach((v,i)=>{i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v));});c.stroke();});
+  c.globalAlpha=1;
+  if(S.lastPath){c.strokeStyle=css('--ink');c.lineWidth=2.5;c.beginPath();S.lastPath.forEach((v,i)=>{i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v));});c.stroke();}
+  if(S.anim){f.h=[];f.v=[];}
+  (f.h||[]).forEach((l,i)=>{
+    if(l.v==null||l.v>top)return;const y=Y(l.v);const left=i%2===1;
+    c.strokeStyle=l.color;c.lineWidth=2;c.beginPath();c.moveTo(padL,Math.round(y)+.5);c.lineTo(W-padR,Math.round(y)+.5);c.stroke();
+    font(c,12,true);c.fillStyle=l.color;c.textAlign=left?'left':'right';c.textBaseline='bottom';c.fillText(l.label,left?padL+6:W-padR-4,y-3);
+  });
+  drawMarks(c,f.v||[],w=>w>xMax?null:X(w),padL,padT,ch,W,padR);
+}
+
+function setProg(p,S,emptyText){
+  const el=$(p+'_prog');
+  if(S.stale&&!S.anim){el.classList.add('stale');$(p+'_progText').textContent='Parametry zmienione – kliknij „Symuluj”';return;}
+  el.classList.remove('stale');el.classList.toggle('running',!!S.anim);
+  const pct=S.target?Math.min(100,S.done/S.target*100):0;
+  $(p+'_progBar').style.width=pct+'%';
+  $(p+'_progText').textContent=S.done?('Wykonano '+nf.format(S.done)+(S.target&&S.done<=S.target?' / '+nf.format(S.target):'')+' symulacji'+(S.perTeam?' dla każdego stylu':'')+(S.progSuffix?S.progSuffix():'')):(emptyText||'Gotowe do startu');
+}
+function markStale(S){S.stale=true;S.render();}
+function pendingView(p){
+  const panel=$('panel'+p.toUpperCase());
+  panel.querySelectorAll('.stats .v, .meanBox .mv').forEach(v=>v.textContent='…');
+  panel.querySelectorAll('.meanBox .mf, .meanBox .ms').forEach(v=>v.textContent='');
+  const ans=$(p+'_answer');if(ans)ans.textContent='Trwa symulacja – wyniki pojawią się po jej zakończeniu.';
+}
+
+function makeSim(p,cfg){
+  const S=Object.assign({p,counts:new Map(),done:0,target:0,anim:null,log:[],bars:[],paths:[],lastPath:null,ctx:null,rng:Math.random,stale:false},cfg);
+  S.clear=()=>{S.counts=new Map();S.done=0;S.log=[];S.paths=[];S.lastPath=null;S.capped=0;};
+  S.one=keep=>{
+    const r=S.simulate(S.ctx,S.rng);
+    S.counts.set(r.value,(S.counts.get(r.value)||0)+1);S.done++;if(r.capped)S.capped=(S.capped||0)+1;
+    if(S.paths.length<100)S.paths.push(r.pts);
+    if(keep){S.log.unshift({n:S.done,...r});if(S.log.length>8)S.log.pop();S.lastPath=r.pts;}
+  };
+  S.render=()=>{
+    if($(p+'_count'))$(p+'_count').textContent=nf.format(S.done);
+    const panel=$('panel'+p.toUpperCase());panel.classList.toggle('running',!!S.anim);
+    if(S.anim)pendingView(p);else S.stats();
+    setProg(p,S);
+    if($(p+'_warn'))$(p+'_warn').textContent=S.capped?'Uwaga: '+nf.format(S.capped)+' symulacji przekroczyło limit '+MAXW+' dni i zostało przerwanych – wynik jest zaniżony. Zmniejsz liczbę zagadnień albo sprawdź historię.':'';
+    if($(p+'_info'))$(p+'_info').innerHTML=!S.anim&&S.done&&S.ctx&&S.horizon?S.horizon():'';
+    $(p+'_log').innerHTML=S.log.length?S.log.map(S.logRow).join(''):'<div class="r">Kliknij „+1 symulacja”, żeby zobaczyć, jak wygląda pojedynczy przebieg.</div>';
+    drawHist(S);drawFan(S);if(S.anim)$(p+'_table').innerHTML='';else S.table();
+  };
+  S.stop=()=>{if(S.anim){cancelAnimationFrame(S.anim);S.anim=null;}$(p+'_run').textContent='Symuluj';};
+  S.prepare=()=>{
+    const h=readHist('hist','histErr');const n=readSims(p);const sOk=seedOk();const ctx=h&&S.read(h);
+    if(h&&!ctx){S.clear();S.ctx=null;}
+    if(!h||n==null||!ctx||!sOk)return false;
+    S.ctx=ctx;S.target=n;S.rng=rngFor(S.seedK);S.stale=false;S.oneKey=ctx.key+'|'+seedKey();return true;
+  };
+  S.runAll=()=>{S.stop();if(!S.prepare()){S.render();return;}S.clear();for(let i=0;i<S.target;i++)S.one(i>=S.target-5);S.render();};
+  S.animate=()=>{
+    if(S.anim){S.stop();S.render();return;}
+    if(!S.prepare()){S.render();return;}S.clear();
+    $(p+'_run').textContent='Zatrzymaj';
+    const frames=Math.min(240,S.target);let f=0;
+    const tick=()=>{f++;const goal=Math.round(S.target*Math.pow(f/frames,2));while(S.done<goal)S.one(S.done>=goal-3);if(S.done<S.target){S.anim=requestAnimationFrame(tick);S.render();}else{S.stop();S.render();fxDone(S.p);}};
+    S.anim=requestAnimationFrame(tick);
+  };
+  S.addOne=()=>{
+    S.stop();
+    const h=readHist('hist','histErr');const sOk=seedOk();const ctx=h&&S.read(h);if(!ctx||!sOk){S.render();return;}
+    const key=ctx.key+'|'+seedKey();
+    if(key!==S.oneKey||S.stale||!S.done){S.clear();S.rng=rngFor(S.seedK);S.oneKey=key;}
+    S.ctx=ctx;S.stale=false;S.one(true);S.target=S.done;S.render();
+  };
+  $(p+'_run').onclick=S.animate;
+  S.restart=()=>{S.stop();S.animate();};
+  $(p+'_one').onclick=S.addOne;
+  $(p+'_reset').onclick=()=>{S.stop();S.clear();S.target=0;S.stale=false;S.render();};
+  document.querySelectorAll('#'+p+'_presets button').forEach(b=>b.onclick=()=>{$(p+'_sims').value=b.dataset.n;$(p+'_simsErr').textContent='';if(S.done&&!S.anim)markStale(S);});
+  $(p+'_sims').addEventListener('input',()=>{$(p+'_simsErr').textContent='';});
+  $(p+'_sims').addEventListener('input',()=>{if(S.done&&!S.anim)markStale(S);});
+  $(p+'_fanN').addEventListener('change',()=>drawFan(S));
+  const cv=$(p+'_chart'),tip=$(p+'_tip');
+  const onMove=e=>{
+    const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+    let b=S.bars.find(b=>b.n&&mx>=b.x-1&&mx<=b.x+b.w+1);
+    if(S.hoverHL){const nv=b?b.v:null;if(nv!==S.hoverV){S.hoverV=nv;drawHist(S);b=b&&S.bars.find(x=>x.v===b.v);}}
+    if(!b){tip.style.display='none';return;}
+    tip.style.display='block';
+    tip.textContent=S.tipFull?S.tipFull(b):S.tipText(b.v)+': '+nf.format(b.n)+' symulacji · '+(b.n/S.done*100).toFixed(1).replace('.',',')+'%';
+    placeTip(tip,cv.parentElement,b.x+b.w/2,Math.min(my,b.y));
+  };
+  const onLeave=()=>{tip.style.display='none';if(S.hoverV!=null){S.hoverV=null;drawHist(S);}};
+  cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')onMove(e);});
+  cv.addEventListener('pointerdown',onMove);
+  cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')onLeave();});
+  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'&&e.target!==cv)onLeave();});
+  return S;
+}
+
+function rowHtml(cells,s,cls){
+  const r=rating(s);
+  return '<tr class="'+(cls||'')+'">'+cells+'<td class="num">'+fmtPct(s)+'</td><td class="meter"><span><i style="width:'+Math.round(s*100)+'%;background:'+r.col+'"></i></span></td><td><span class="tag '+r.k+'">'+r.label+'</span></td></tr>';
+}
+function uniqSorted(arr){return [...new Set(arr.filter(v=>v!=null&&v>=0))].sort((a,b)=>a-b);}
+function drawsText(d,limit){return d.length>limit?d.slice(0,limit).join(' + ')+' + …':d.join(' + ');}
+
+function readGrowth(){
+  $('a_growthErr').textContent='';
+  const mode=$('a_growthMode').value;
+  if(mode==='none')return {mode,list:[0]};
+  if(mode==='fixed')return {mode,list:[Number($('a_growth').value)]};
+  const raw=$('a_growthList').value.split(/[,;\s]+/).filter(x=>x!=='').map(x=>Number(x.replace('%','').replace(',','.')));
+  if(!raw.length||raw.some(x=>isNaN(x))){$('a_growthErr').textContent='Wpisz liczby oddzielone przecinkami, np. 10, 30, 0, -5.';return null;}
+  if(raw.some(x=>x<=-100||x>500)){$('a_growthErr').textContent='Każda wartość musi być większa niż −100% i nie większa niż 500%.';return null;}
+  return {mode,list:raw};
+}
+function showGrowth(){const m=$('a_growthMode').value;$('a_growthFixed').hidden=m!=='fixed';$('a_growthHist').hidden=m!=='hist';}
+function naiveA(){
+  if(!A.done||!A.ctx)return null;
+  const avg=avgOf(A.ctx.h),w=A.ctx.expTotal/avg;const d=startDate();d.setDate(d.getDate()+Math.round(w));
+  return {w,d,avg,share:shUp(A.counts,A.done,Math.floor(w))};
+}
+function guessA(){
+  $('a_guessErr').textContent='';
+  const v=$('a_guess').value;if(!v)return null;
+  const d=parseD(v);const w=Math.round((d-startDate())/DAY);
+  if(w<1){$('a_guessErr').textContent='Zakład musi być co najmniej dzień po starcie nauki.';return null;}
+  return {w,d};
+}
+function guessB(){
+  $('b_guessErr').textContent='';
+  const v=$('b_guess').value;if(v==='')return null;
+  const n=Number(v);if(!Number.isInteger(n)||n<0){$('b_guessErr').textContent='Zakład: liczba całkowita, 0 lub więcej.';return null;}
+  return n;
+}
+function verdict(s){return s<.4?'mniej niż rzut monetą':s<.65?'rzut monetą':s<.85?'za mało, żeby na tym polegać':'bezpieczne';}
+const A=makeSim('a',{
+  seedK:1,
+  xLabel:'dni do końca nauki',
+  horizon:()=>horizonMsg(A.ctx.maxTotal/avgOf(A.ctx.h),A.ctx.h.length,A.ctx.unc),
+  progSuffix:()=>A.ctx?' · zakres: '+(A.ctx.minTotal!==A.ctx.maxTotal?A.ctx.minTotal+'–'+A.ctx.maxTotal+' '+hist_pl(A.ctx.maxTotal)+' (dorzucony materiał z poprzednich przedmiotów)':A.ctx.maxTotal+' '+hist_pl(A.ctx.maxTotal))+(A.ctx.unc?' · z niepewnością średniej':''):'',
+  read:h=>{
+    $('a_capErr').textContent='';
+    const gr=readGrowth();if(!gr)return null;
+    const base=Number($('a_backlog').value),list=gr.list;
+    const tot=g=>Math.max(1,Math.round(base*(1+g/100)));
+    const maxTotal=tot(Math.max(...list)),minTotal=tot(Math.min(...list));
+    const msg=capMsg(maxTotal,h);if(msg){$('a_capErr').textContent=msg;return null;}
+    const expTotal=base*(1+avgOf(list)/100);
+    const unc=uncOn();
+    return {h,base,list,maxTotal,minTotal,expTotal,unc,caps:capArray(MAXW),key:h.join(',')+'|'+base+'|'+list.join(',')+'|'+unc+'|'+offKey()};
+  },
+  simulate:(ctx,r)=>{
+    const total=ctx.list.length===1?ctx.maxTotal:Math.max(1,Math.round(ctx.base*(1+pick(ctx.list,r)/100)));
+    let left=total,w=0;const draws=[],pts=[total];const hh=ctx.unc?resample(ctx.h,r):ctx.h;
+    while(left>0&&w<MAXW){const c=ctx.caps[w];const t=eff(pick(hh,r),c,r);left-=t;draws.push(c<1?t+'*':t);w++;pts.push(Math.max(0,left));}
+    return {value:w,draws,pts,total,capped:left>0};
+  },
+  stats:()=>{
+    const sub={a_p50:'rzut monetą',a_p85:'na to się umawiasz',a_p95:'bezpieczny zapas'};
+    [['a_p50',.5],['a_p85',.85],['a_p95',.95]].forEach(([k,q])=>{const v=qUp(A.counts,A.done,q);$(k).textContent=v==null?'–':fmtWeeks(v);$(k+'s').textContent=v==null?sub[k]:v+' '+tyg_pl(v)+' · '+sub[k];});
+    const ans=$('a_answer');
+    if(!A.done||!A.ctx){ans.innerHTML='Uruchom symulację, żeby zobaczyć odpowiedź.';['a_naiveW','a_naiveD','a_meanW','a_meanD'].forEach(id=>$(id).textContent='–');$('a_naiveF').textContent='zagadnienia ÷ średnia dzienna';$('a_meanF').textContent='średnia z wszystkich przebiegów';$('a_meanS').textContent='Obie wartości pojawią się po symulacji.';return;}
+    const p85=qUp(A.counts,A.done,.85);
+    const gs=guessA();
+    ans.innerHTML='Z min. 85% pewnością przerobisz cały materiał do <b>'+fmtWeeks(p85,true)+'</b>.'+(gs?' <span class="g">Zakład sali ('+fmtD(gs.d,true)+'): do tego dnia kończy się '+fmtPct(shUp(A.counts,A.done,gs.w))+' symulacji – '+rating(shUp(A.counts,A.done,gs.w)).label+'.</span>':'');
+    const nv=naiveA();
+    $('a_naiveW').textContent=nf1.format(nv.w)+' dnia';$('a_naiveD').textContent=fmtD(nv.d,true);
+    $('a_naiveF').textContent=nf01.format(A.ctx.expTotal)+' ÷ '+nf1.format(nv.avg)+' zagadnienia/dzień · szansa '+fmtPct(nv.share);
+    $('a_meanW').textContent=p85+' '+tyg_pl(p85);$('a_meanD').textContent=fmtWeeks(p85,true);
+    $('a_meanF').textContent='szansa '+fmtPct(shUp(A.counts,A.done,p85));
+    const dd=Math.round((dateAt(p85)-nv.d)/DAY);
+    $('a_meanS').textContent='Plan ze zwykłej średniej ma '+fmtPct(nv.share)+' szans – to '+verdict(nv.share)+'.'+
+      (dd>0?' Data P85 ma '+fmtPct(shUp(A.counts,A.done,p85))+' szans kosztem '+dd+' '+tyg_pl(dd)+' zapasu.':' Data P85 wypada w tym samym czasie.');
+  },
+  marks:()=>{
+    const m=[{v:qUp(A.counts,A.done,.5),label:'P50'},{v:qUp(A.counts,A.done,.85),label:'P85'},{v:qUp(A.counts,A.done,.95),label:'P95'}];
+    const nv=naiveA();if(nv)m.push({v:nv.w,label:'Ze średniej',color:css('--naive')});
+    const gs=guessA();if(gs)m.push({v:gs.w,label:'Zakład',color:css('--guess'),extend:true});
+    return m;
+  },
+  color:v=>rating(shUp(A.counts,A.done,v)).col,
+  tipText:v=>v+' '+tyg_pl(v)+' ('+fmtWeeks(v)+')',
+  hoverHL:true,hoverV:null,hoverDir:'left',
+  tipFull:b=>'Do '+fmtWeeks(b.v)+' ('+b.v+' '+tyg_pl(b.v)+'): skończonych '+fmtPct(shUp(A.counts,A.done,b.v))+' symulacji (podświetlone słupki)',
+  fan:ps=>{
+    const nv=naiveA();const p85=qUp(A.counts,A.done,.85);
+    const xMax=Math.max(...ps.map(p=>p.length-1),A.lastPath?A.lastPath.length-1:0,qUp(A.counts,A.done,.95)||0,guessA()?guessA().w:0);
+    const gs=guessA();
+    const v=[{v:p85,label:'P85'}];if(nv)v.push({v:nv.w,label:'Ze średniej',color:css('--naive')});if(gs)v.push({v:gs.w,label:'Zakład',color:css('--guess')});
+    return {xMax,yMax:A.ctx.maxTotal,yLabel:'zostało zagadnień',v};
+  },
+  logRow:r=>'<div class="r">#'+nf.format(r.n)+': '+drawsText(r.draws,18)+' ≥ '+r.total+' → <span class="w">'+r.value+' '+tyg_pl(r.value)+'</span> ('+fmtWeeks(r.value)+')</div>',
+  table:()=>{
+    const t=$('a_table');if(!A.done||!A.ctx){t.innerHTML='';return;}
+    const lo=qUp(A.counts,A.done,.02),hi=qUp(A.counts,A.done,.99),span=hi-lo;
+    const sel=$('a_period').value;const step=sel==='auto'?(span<=16?1:span<=40?2:7):Number(sel);
+    const rows=[];for(let w=lo;w<hi+step;w+=step){rows.push(Math.min(w,hi));if(rows.length>60)break;}
+    const nv=naiveA();
+    const gs=guessA();
+    const specials=[{w:nv.w,d:nv.d,share:nv.share,label:'ze średniej',cls:'n-naive'}];
+    if(gs)specials.push({w:gs.w,d:gs.d,share:shUp(A.counts,A.done,gs.w),label:'zakład sali',cls:'n-guess'});
+    const all=uniqSorted(rows.concat([qUp(A.counts,A.done,.5),qUp(A.counts,A.done,.85),qUp(A.counts,A.done,.95)]).concat(specials.map(x=>x.w)));
+    const commit=all.find(w=>Number.isInteger(w)&&shUp(A.counts,A.done,w)>=.85);
+    t.innerHTML='<thead><tr><th>Dzień</th><th class="num">Dni nauki</th><th class="num">Pewność</th><th class="meter"></th><th>Ocena</th></tr></thead><tbody>'+
+      all.map(w=>{
+        const sp=specials.filter(x=>x.w===w);const notes=sp.map(x=>'<span class="note '+x.cls+'">'+x.label+'</span>').join('');
+        if(!Number.isInteger(w))return rowHtml('<td>'+fmtD(sp[0].d)+notes+'</td><td class="num">'+nf1.format(w)+'</td>',sp[0].share,'');
+        return rowHtml('<td>'+fmtWeeks(w)+notes+'</td><td class="num">'+w+'</td>',shUp(A.counts,A.done,w),w===commit?'commit':'');
+      }).join('')+'</tbody>';
+  }
+});
+
+function weeksToDate(){const v=$('b_date').value;if(!v)return null;return Math.round((parseD(v)-startDate())/DAY);}
+function updateBHint(){
+  const w=weeksToDate();
+  if(w==null||w<1){$('b_weeksHint').textContent='Liczą się pełne dni nauki przed egzaminem.';return;}
+  const caps=capArray(Math.min(w,520));const off=caps.reduce((a,c)=>a+(1-c),0);
+  $('b_weeksHint').textContent='Do egzaminu zostało '+w+' '+tyg_pl(w)+' nauki'+(off>0.05?' (w tym '+Math.round(off)+' '+tyg_pl(Math.round(off))+' bez nauki)':'')+'.';
+}
+function bBacklog(){
+  $('b_backlogErr').textContent='';
+  const v=$('b_backlog').value;if(v==='')return 0;
+  const n=Number(v);if(!Number.isInteger(n)||n<0){$('b_backlogErr').textContent='Podaj liczbę całkowitą, 0 lub więcej.';return 0;}
+  return n;
+}
+function naiveB(){if(!B.done||!B.ctx)return null;const avg=avgOf(B.ctx.h),v=B.ctx.weeks*avg;return {v,avg,share:shAtLeast(B.counts,B.done,Math.ceil(v))};}
+const B=makeSim('b',{
+  seedK:2,
+  xLabel:'zagadnienia przerobione do egzaminu',
+  progSuffix:()=>B.ctx?' · do egzaminu: '+B.ctx.weeks+' '+tyg_pl(B.ctx.weeks)+(B.ctx.unc?' · z niepewnością średniej':''):'',
+  horizon:()=>horizonMsg(B.ctx.weeks,B.ctx.h.length,B.ctx.unc),
+  read:h=>{
+    $('b_dateErr').textContent='';
+    const w=weeksToDate();
+    if(w==null){$('b_dateErr').textContent='Wybierz datę.';return null;}
+    if(w<1){$('b_dateErr').textContent='Egzamin musi być co najmniej dzień po starcie nauki.';return null;}
+    if(w>1000){$('b_dateErr').textContent='Wybierz datę w ciągu 1000 dni od startu.';return null;}
+    updateBHint();
+    const unc=uncOn();
+    return {h,weeks:w,unc,caps:capArray(w),dateStr:$('b_date').value,key:h.join(',')+'|'+w+'|'+unc+'|'+offKey()};
+  },
+  simulate:(ctx,r)=>{
+    let s=0;const draws=[],pts=[0];const hh=ctx.unc?resample(ctx.h,r):ctx.h;
+    for(let i=0;i<ctx.weeks;i++){const c=ctx.caps[i];const t=eff(pick(hh,r),c,r);s+=t;draws.push(c<1?t+'*':t);pts.push(s);}
+    return {value:s,draws,pts};
+  },
+  stats:()=>{
+    [['b_p50',.5],['b_p85',.85],['b_p95',.95]].forEach(([k,q])=>{const v=qAtLeast(B.counts,B.done,q);$(k).textContent=v==null?'–':nf.format(v);});
+    const ans=$('b_answer');const bl=bBacklog();
+    if(!B.done||!B.ctx){ans.innerHTML='Uruchom symulację, żeby zobaczyć odpowiedź.';['b_naiveV','b_meanV'].forEach(id=>$(id).textContent='–');$('b_naiveF').textContent='dni × średnia dzienna';$('b_meanF').textContent='średnia z wszystkich przebiegów';$('b_meanS').textContent='Obie wartości pojawią się po symulacji.';return;}
+    const d=parseD(B.ctx.dateStr).toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'});
+    const c85=qAtLeast(B.counts,B.done,.85);
+    let t='Do egzaminu ('+d+') z min. 85% pewnością przerobisz co najmniej <b>'+nf.format(c85)+' '+hist_pl(c85)+'</b>.';
+    if(bl>0)t+=' Szansa na przerobienie całej listy ('+nf.format(bl)+'): '+fmtPct(shAtLeast(B.counts,B.done,bl))+'.';
+    const gb=guessB();if(gb!=null){const sg=shAtLeast(B.counts,B.done,gb);t+=' <span class="g">Zakład sali ('+nf.format(gb)+'): szansa na co najmniej tyle to '+fmtPct(sg)+' – '+rating(sg).label+'.</span>';}
+    const nv=naiveB();
+    $('b_naiveV').textContent=nf1.format(nv.v)+' zagadnienia';
+    $('b_naiveF').textContent=B.ctx.weeks+' '+tyg_pl(B.ctx.weeks)+' × '+nf1.format(nv.avg)+' zagadnienia/dzień · szansa '+fmtPct(nv.share);
+    $('b_meanV').textContent=c85+' '+hist_pl(c85);
+    $('b_meanF').textContent='szansa na co najmniej tyle: '+fmtPct(shAtLeast(B.counts,B.done,c85));
+    const diff=Math.ceil(nv.v)-c85;
+    $('b_meanS').textContent='Plan ze zwykłej średniej ma '+fmtPct(nv.share)+' szans – to '+verdict(nv.share)+'.'+
+      (diff>0?' Liczba P85 ma '+fmtPct(shAtLeast(B.counts,B.done,c85))+' szans, gdy założysz '+diff+' '+hist_pl(diff)+' mniej.':'');
+    ans.innerHTML=t;
+  },
+  marks:()=>{
+    const m=[{v:qAtLeast(B.counts,B.done,.95),label:'95%'},{v:qAtLeast(B.counts,B.done,.85),label:'85%'},{v:qAtLeast(B.counts,B.done,.5),label:'50%'}];
+    const bl=bBacklog();if(bl>0)m.push({v:bl,label:'cała lista',color:css('--mark'),extend:true});
+    const nv=naiveB();if(nv)m.push({v:nv.v,label:'Ze średniej',color:css('--naive')});
+    const gb=guessB();if(gb!=null)m.push({v:gb,label:'Zakład',color:css('--guess'),extend:true});
+    return m;
+  },
+  color:v=>rating(shAtLeast(B.counts,B.done,v)).col,
+  tipText:v=>v+' '+hist_pl(v),
+  hoverHL:true,hoverV:null,
+  tipFull:b=>'Co najmniej '+b.v+' '+hist_pl(b.v)+': '+fmtPct(shAtLeast(B.counts,B.done,b.v))+' symulacji (podświetlone słupki)',
+  arrows:()=>{
+    const q=x=>qAtLeast(B.counts,B.done,x);
+    return [{v:q(.5),label:'50% symulacji: '+q(.5)+' lub więcej',short:'50%: ≥ '+q(.5),col:css('--accent2')},
+            {v:q(.85),label:'85% symulacji: '+q(.85)+' lub więcej',short:'85%: ≥ '+q(.85),col:css('--accent')},
+            {v:q(.95),label:'95% symulacji: '+q(.95)+' lub więcej',short:'95%: ≥ '+q(.95),col:css('--accent')}];
+  },
+  fan:ps=>{
+    const bl=bBacklog(),nv=naiveB();
+    const yMax=Math.max(...ps.map(p=>p[p.length-1]),bl,nv?nv.v:0,guessB()||0,1);
+    const h=[];if(bl>0)h.push({v:bl,label:'cała lista',color:css('--mark')});if(nv)h.push({v:nv.v,label:'ze średniej',color:css('--naive')});const gb=guessB();if(gb!=null)h.push({v:gb,label:'zakład',color:css('--guess')});
+    return {xMax:B.ctx.weeks,yMax,yLabel:'przerobione zagadnienia',h};
+  },
+  logRow:r=>'<div class="r">#'+nf.format(r.n)+': '+drawsText(r.draws,20)+' = <span class="w">'+r.value+' '+hist_pl(r.value)+'</span> w '+r.draws.length+' '+tyg_pl(r.draws.length)+'</div>',
+  table:()=>{
+    const t=$('b_table');if(!B.done){t.innerHTML='';return;}
+    const lo=qAtLeast(B.counts,B.done,.99),hi=qAtLeast(B.counts,B.done,.01);
+    const sel=$('b_step').value;const step=sel==='auto'?niceStep(Math.max(1,(hi-lo)/12)):Number(sel);
+    const rows=[];for(let v=Math.floor(lo/step)*step;v<=Math.ceil(hi/step)*step;v+=step){rows.push(v);if(rows.length>60)break;}
+    const bl=bBacklog(),nv=naiveB();const nC=Math.ceil(nv.v);const gb=guessB();
+    const all=uniqSorted(rows.concat([qAtLeast(B.counts,B.done,.95),qAtLeast(B.counts,B.done,.85),qAtLeast(B.counts,B.done,.5),bl>0?bl:null,nC,gb]));
+    const commit=qAtLeast(B.counts,B.done,.85);
+    t.innerHTML='<thead><tr><th>Co najmniej</th><th class="num">Pewność</th><th class="meter"></th><th>Ocena</th></tr></thead><tbody>'+
+      all.map(v=>{
+        const notes=(bl>0&&v===bl?'<span class="note n-backlog">cała lista</span>':'')+(v===nC?'<span class="note n-naive">≈ ze średniej</span>':'')+(gb!=null&&v===gb?'<span class="note n-guess">zakład sali</span>':'');
+        return rowHtml('<td>'+nf.format(v)+' '+hist_pl(v)+notes+'</td>',shAtLeast(B.counts,B.done,v),v===commit?'commit':'');
+      }).join('')+'</tbody>';
+  }
+});
+
+function genValues(n,avg,cv,r){
+  let h;do{h=Array.from({length:n},()=>Math.max(0,Math.round(avg+gauss(r)*avg*cv)));}while(h.every(x=>x===0));
+  let diff=Math.round(avg*n)-h.reduce((a,b)=>a+b,0),guard=0;
+  while(diff!==0&&guard++<100000){const i=Math.floor(r()*n);if(diff>0){h[i]++;diff--;}else if(h[i]>0){h[i]--;diff++;}}
+  return h;
+}
+function genHistory(){
+  const err=$('g_err');err.textContent='';
+  const n=Number($('g_weeks').value),avg=Number($('g_avg').value),cv=Number($('g_var').value);
+  if(!Number.isInteger(n)||n<3||n>60){err.textContent='Liczba dni: od 3 do 60.';return;}
+  if(!(avg>=0.5&&avg<=50)){err.textContent='Średnia dzienna: od 0,5 do 50.';return;}
+  if(!seedOk())return;
+  $('hist').value=genValues(n,avg,cv,rngFor(99)).join(', ');
+  $('histErr').textContent='';
+  markStale(A);markStale(B);
+}
+$('g_run').onclick=genHistory;
+['g_weeks','g_avg'].forEach(id=>$(id).addEventListener('input',()=>{$('g_err').textContent='';}));
+
+const C={progSuffix:()=>C.ctx&&C.ctx.unc?' · z niepewnością średniej':'',p:'c',countsA:new Map(),countsB:new Map(),done:0,target:0,anim:null,ctx:null,stale:false,bars:[],perTeam:true};
+function meanSd(h){const m=h.reduce((a,b)=>a+b,0)/h.length;const sd=h.length>1?Math.sqrt(h.reduce((a,b)=>a+(b-m)*(b-m),0)/(h.length-1)):0;return {m,sd};}
+C.clear=()=>{C.countsA=new Map();C.countsB=new Map();C.countsBs=new Map();C.done=0;C.capped=0;};
+C.prepare=()=>{
+  const hA=readHist('c_histA','c_errA'),hB=readHist('c_histB','c_errB');const n=readSims('c');const sOk=seedOk();
+  $('c_backlogErr').textContent='';
+  const bl=Number($('c_backlog').value);let blOk=true;
+  if(!Number.isInteger(bl)||bl<1||bl>1000){$('c_backlogErr').textContent='Podaj liczbę od 1 do 1000.';blOk=false;}
+  if(hA&&hB&&blOk){const m=capMsg(bl,hA)||capMsg(bl,hB);if(m){$('c_backlogErr').textContent=m;blOk=false;C.clear();C.ctx=null;}}
+  if(!hA||!hB||n==null||!sOk||!blOk)return false;
+  const mA=avgOf(hA),mB=avgOf(hB),diffMean=Math.abs(mA-mB)>=0.05;
+  C.ctx={hA,hB,hBs:diffMean?hB.map(x=>x*mA/mB):null,total:bl,unc:uncOn(),caps:capArray(MAXW)};C.target=n;C.rA=Math.random;C.rB=Math.random;C.stale=false;return true;
+};
+C.simTeam=(h,r)=>{let left=C.ctx.total,w=0;const hh=C.ctx.unc?resample(h,r):h;while(left>0&&w<MAXW){left-=eff(pick(hh,r),C.ctx.caps[w],r);w++;}if(left>0)C.capped=(C.capped||0)+1;return w;};
+C.one=()=>{const a=C.simTeam(C.ctx.hA,C.rA),b=C.simTeam(C.ctx.hB,C.rB);C.countsA.set(a,(C.countsA.get(a)||0)+1);C.countsB.set(b,(C.countsB.get(b)||0)+1);if(C.ctx.hBs){const x=C.simTeam(C.ctx.hBs,C.rB);C.countsBs.set(x,(C.countsBs.get(x)||0)+1);}C.done++;};
+C.stop=()=>{if(C.anim){cancelAnimationFrame(C.anim);C.anim=null;}$('c_run').textContent='Symuluj';};
+C.runAll=()=>{C.stop();if(!C.prepare()){C.render();return;}C.clear();for(let i=0;i<C.target;i++)C.one();C.render();};
+C.animate=()=>{
+  if(C.anim){C.stop();C.render();return;}
+  if(!C.prepare()){C.render();return;}C.clear();
+  $('c_run').textContent='Zatrzymaj';
+  const frames=Math.min(240,C.target);let f=0;
+  const tick=()=>{f++;const goal=Math.round(C.target*Math.pow(f/frames,2));while(C.done<goal)C.one();if(C.done<C.target){C.anim=requestAnimationFrame(tick);C.render();}else{C.stop();C.render();fxDone('c');}};
+  C.anim=requestAnimationFrame(tick);
+};
+C.render=()=>{
+  setProg('c',C);
+  $('c_warn').textContent=C.capped?'Uwaga: '+nf.format(C.capped)+' symulacji przekroczyło limit '+MAXW+' dni – wynik jest zaniżony.':'';
+  const ans=$('c_answer'),tb=$('c_table');
+  $('panelC').classList.toggle('running',!!C.anim);
+  if(C.anim){ans.textContent='Trwa symulacja – wyniki pojawią się po jej zakończeniu.';tb.innerHTML='';$('c_info').innerHTML='';drawCompare();return;}
+  if(!C.done||!C.ctx){ans.textContent='Uruchom symulację, żeby porównać style nauki.';tb.innerHTML='';$('c_info').innerHTML='';drawCompare();return;}
+  const sA=meanSd(C.ctx.hA),sB=meanSd(C.ctx.hB);
+  $('c_info').innerHTML=horizonMsg(C.ctx.total/Math.min(sA.m,sB.m),Math.min(C.ctx.hA.length,C.ctx.hB.length),C.ctx.unc);
+  const q=(m,x)=>qUp(m,C.done,x);
+  const a85=q(C.countsA,.85),b85=q(C.countsB,.85),d85=b85-a85;
+  const sameMean=!C.ctx.hBs;
+  const cvA=sA.m?sA.sd/sA.m:0,cvB=sB.m?sB.sd/sB.m:0;
+  const dTxt=d=>d===0?'0':(d>0?'+':'−')+Math.abs(d)+' '+tyg_pl(Math.abs(d));
+  let t;
+  if(sameMean){
+    t='Oba style dają średnio '+nf1.format(sA.m)+' zagadnienia dziennie, ale zmienność A to ±'+nf1.format(sA.sd)+', a B ±'+nf1.format(sB.sd)+'. ';
+    if(d85===0)t+='Data P85 wychodzi dla obu taka sama: <b>'+fmtWeeks(a85,true)+'</b>.';
+    else t+='Przez to data P85 różni się o <b>'+Math.abs(d85)+' '+tyg_pl(Math.abs(d85))+'</b> – przy stylu '+(d85>0?'B':'A')+' bezpieczna data to dopiero '+fmtWeeks(Math.max(a85,b85),true)+'.';
+  }else{
+    const s85=q(C.countsBs,.85),pace=b85-s85,vr=s85-a85;
+    t='Styl A daje średnio '+nf1.format(sA.m)+', a styl B '+nf1.format(sB.m)+' zagadnienia dziennie (zmienność względna '+Math.round(cvA*100)+'% i '+Math.round(cvB*100)+'%). ';
+    t+=d85===0?'Data P85 wychodzi dla obu taka sama: <b>'+fmtWeeks(a85,true)+'</b>.':'Data P85 dla stylu B wypada <b>o '+Math.abs(d85)+' '+tyg_pl(Math.abs(d85))+(d85>0?' później':' wcześniej')+'</b> niż dla stylu A';
+    if(d85!==0)t+=' – w tym przez tempo: '+dTxt(pace)+', przez zmienność: '+dTxt(vr);
+  }
+  ans.innerHTML=t;
+  const row=(name,col,s,cv,m)=>'<tr><td><span class="dot" style="background:'+col+'"></span>'+name+'</td><td class="num">'+nf1.format(s.m)+'</td><td class="num">±'+nf1.format(s.sd)+' ('+Math.round(cv*100)+'%)</td><td class="num">'+fmtWeeks(q(m,.5))+'</td><td class="num">'+fmtWeeks(q(m,.85))+'</td><td class="num">'+fmtWeeks(q(m,.95))+'</td></tr>';
+  let extra='';
+  if(!sameMean){
+    const pr=(lbl,f)=>'<tr><td style="font-weight:400;padding-left:24px">'+lbl+'</td><td></td><td></td>'+[.5,.85,.95].map(x=>'<td class="num">'+dTxt(f(x))+'</td>').join('')+'</tr>';
+    extra=pr('w tym przez tempo',x=>q(C.countsB,x)-q(C.countsBs,x))+pr('w tym przez zmienność',x=>q(C.countsBs,x)-q(C.countsA,x));
+  }
+  tb.innerHTML='<thead><tr><th>Styl</th><th class="num">Średnio / dzień</th><th class="num">Zmienność</th><th class="num">P50</th><th class="num">P85</th><th class="num">P95</th></tr></thead><tbody>'+
+    row('A: systematycznie',css('--s1'),sA,cvA,C.countsA)+row('B: zrywami',css('--s2'),sB,cvB,C.countsB)+
+    '<tr><td>Różnica B − A</td><td></td><td></td><td class="num">'+dTxt(q(C.countsB,.5)-q(C.countsA,.5))+'</td><td class="num">'+dTxt(d85)+'</td><td class="num">'+dTxt(q(C.countsB,.95)-q(C.countsA,.95))+'</td></tr>'+extra+'</tbody>';
+  drawCompare();
+};
+function drawCompare(){
+  const g=setupCanvas($('c_chart'),$('c_box'));if(!g)return;const {c,W,H}=g;
+  const padL=fs(60),padR=16,padT=fs(52),padB=fs(46),cw=W-padL-padR,ch=H-padT-padB;
+  const muted=css('--muted');C.bars=[];
+  if(!C.done){font(c,14);c.fillStyle=muted;c.textAlign='center';c.textBaseline='middle';c.fillText('Kliknij „Symuluj”',W/2,H/2);return;}
+  const keys=[...C.countsA.keys(),...C.countsB.keys()];
+  const min=Math.min(...keys),max=Math.max(...keys),nb=max-min+1;
+  let maxC=0;[C.countsA,C.countsB].forEach(m=>m.forEach(v=>{if(v>maxC)maxC=v;}));
+  const top=yAxis(c,maxC,padL,padT,ch,W,padR,'liczba symulacji');
+  const slot=cw/nb,bw=Math.max(1.5,Math.min(fs(18),(slot-4)/2)),labelEvery=Math.ceil(nb/Math.max(4,Math.min(16,cw/fs(36))));
+  const s1=css('--s1'),s2=css('--s2');
+  font(c,12);c.textAlign='center';c.textBaseline='top';
+  for(let v=min;v<=max;v++){
+    const i=v-min,cx=padL+i*slot+slot/2;
+    const nA=C.countsA.get(v)||0,nB=C.countsB.get(v)||0;
+    const hA=nA/top*ch,hB=nB/top*ch;
+    c.fillStyle=s1;roundTop(c,cx-bw-1,padT+ch-hA,bw,hA,Math.min(3,bw/2));
+    c.fillStyle=s2;roundTop(c,cx+1,padT+ch-hB,bw,hB,Math.min(3,bw/2));
+    C.bars.push({x:cx-bw-1,w:bw*2+2,y:padT+ch-Math.max(hA,hB),v,nA,nB});
+    if(i%labelEvery===0){c.fillStyle=muted;c.fillText(v,cx,padT+ch+6);}
+  }
+  c.fillStyle=muted;c.fillText('dni do końca nauki',padL+cw/2,padT+ch+fs(26));
+  const xOf=v=>v<min||v>max?null:padL+(v-min)*slot+slot/2;
+  if(!C.anim)drawMarks(c,[{v:qUp(C.countsA,C.done,.85),label:'P85 A'},{v:qUp(C.countsB,C.done,.85),label:'P85 B'}],xOf,padL,padT,ch,W,padR);
+}
+const cMove=e=>{
+  const cv=$('c_chart'),tip=$('c_tip'),r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  const b=C.bars.find(b=>(b.nA||b.nB)&&mx>=b.x-1&&mx<=b.x+b.w+1);
+  if(!b){tip.style.display='none';return;}
+  tip.style.display='block';
+  tip.textContent=b.v+' '+tyg_pl(b.v)+' ('+fmtWeeks(b.v)+') · A: '+nf.format(b.nA)+' · B: '+nf.format(b.nB);
+  placeTip(tip,cv.parentElement,b.x+b.w/2,Math.min(my,b.y));
+};
+$('c_chart').addEventListener('pointermove',e=>{if(e.pointerType==='mouse')cMove(e);});
+$('c_chart').addEventListener('pointerdown',cMove);
+$('c_chart').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')$('c_tip').style.display='none';});
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'&&e.target!==$('c_chart'))$('c_tip').style.display='none';});
+$('c_run').onclick=C.animate;C.restart=()=>{C.stop();C.animate();};
+$('c_reset').onclick=()=>{C.stop();C.clear();C.target=0;C.stale=false;C.render();};
+document.querySelectorAll('#c_presets button').forEach(b=>b.onclick=()=>{$('c_sims').value=b.dataset.n;$('c_simsErr').textContent='';if(C.done&&!C.anim)markStale(C);});
+$('c_sims').addEventListener('input',()=>{if(C.done&&!C.anim)markStale(C);});
+$('c_sims').addEventListener('input',()=>{$('c_simsErr').textContent='';});
+function genTeam(t){
+  const err=$('c_genErr');err.textContent='';
+  const avg=Number($('c_avg'+t).value),cv=Number($('c_var'+t).value);
+  if(!(avg>=0.5&&avg<=50)){err.textContent='Średnia stylu '+t+': od 0,5 do 50.';return;}
+  const cur=$('c_hist'+t).value.split(/[,;\s]+/).filter(x=>x!=='').length;const n=cur>=3&&cur<=60?cur:10;
+  $('c_hist'+t).value=genValues(n,avg,cv,Math.random).join(', ');$('c_err'+t).textContent='';markStale(C);
+}
+$('c_genA').onclick=()=>genTeam('A');$('c_genB').onclick=()=>genTeam('B');
+$('c_sameAvg').onclick=()=>{const h=readHist('c_histA','c_errA');if(!h)return;$('c_avgB').value=Math.round(avgOf(h)*2)/2;genTeam('B');};
+$('c_loadMain').onclick=()=>{$('c_histA').value=$('hist').value;$('c_errA').textContent='';const h=readHist('c_histA','c_errA');if(h)$('c_avgA').value=Math.round(avgOf(h)*2)/2;markStale(C);};
+['c_histA','c_histB','c_backlog'].forEach(id=>$(id).addEventListener('input',()=>markStale(C)));
+['c_avgA','c_avgB'].forEach(id=>$(id).addEventListener('input',()=>{$('c_genErr').textContent='';}));
+
+function staleAll(){markStale(A);markStale(B);markStale(C);}
+function offChanged(){updateBHint();staleAll();updateAdvInfo();}
+function updateAdvInfo(){
+  const parts=[];
+  if(offRanges.length)parts.push('dni bez nauki: '+offRanges.length+' '+(offRanges.length===1?'okres':(offRanges.length<5?'okresy':'okresów')));
+  if(uncOn())parts.push('niepewność średniej: wł.');
+  $('advInfo').textContent=parts.length?'· '+parts.join(' · '):'losowanie historii, dni bez nauki, niepewność średniej';
+}
+$('paramUnc').addEventListener('change',()=>{updateAdvInfo();staleAll();});
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-act=unc]');if(!b)return;
+  $('paramUnc').checked=true;updateAdvInfo();staleAll();
+  ({a:A,b:B,c:C})[current()].restart();
+});
+
+const TABS={a:['tabA','panelA',()=>A.render()],b:['tabB','panelB',()=>B.render()],c:['tabC','panelC',()=>C.render()]};
+function selectTab(k){
+  Object.entries(TABS).forEach(([key,[t,p]])=>{$(t).setAttribute('aria-selected',key===k);$(p).hidden=key!==k;$(p).classList.remove('show');});
+  const pn=$(TABS[k][1]);void pn.offsetWidth;if(FX)pn.classList.add('show');
+  moveInk();TABS[k][2]();
+}
+$('tabA').onclick=()=>selectTab('a');$('tabB').onclick=()=>selectTab('b');$('tabC').onclick=()=>selectTab('c');
+function current(){return Object.keys(TABS).find(k=>!$(TABS[k][1]).hidden);}
+
+$('a_backlog').addEventListener('input',()=>{$('a_backlogOut').textContent=$('a_backlog').value;markStale(A);});
+$('a_growth').addEventListener('input',()=>{$('a_growthOut').textContent=$('a_growth').value+'%';markStale(A);});
+$('a_growthMode').addEventListener('change',()=>{showGrowth();markStale(A);});
+$('a_growthList').addEventListener('input',()=>{$('a_growthErr').textContent='';markStale(A);});
+$('a_period').addEventListener('change',()=>A.table());
+$('b_date').addEventListener('change',()=>{$('b_dateErr').textContent='';updateBHint();markStale(B);});
+$('b_backlog').addEventListener('input',()=>B.render());
+$('a_guess').addEventListener('change',()=>{if(!A.anim)A.render();});
+$('b_guess').addEventListener('input',()=>{if(!B.anim)B.render();});
+$('b_step').addEventListener('change',()=>B.table());
+$('hist').addEventListener('input',()=>{$('histErr').textContent='';markStale(A);markStale(B);});
+$('start').addEventListener('change',()=>{updateBHint();staleAll();});
+
+function togglePresent(){
+  PRES=!PRES;document.body.classList.toggle('present',PRES);
+  $('presentBtn').textContent=PRES?'Zwykły widok':'Tryb prezentacji';
+  $('presentBtn').classList.toggle('on',PRES);
+  requestAnimationFrame(()=>{TABS[current()][2]();moveInk();});
+}
+$('presentBtn').onclick=togglePresent;
+document.addEventListener('keydown',e=>{
+  if((e.key==='p'||e.key==='P')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))togglePresent();
+});
+window.addEventListener('resize',()=>{TABS[current()][2]();moveInk();});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>TABS[current()][2]());
+const THEMES=['auto','light','dark'],THEME_LBL={auto:'automatyczny',light:'jasny',dark:'ciemny'};
+function applyTheme(t){
+  if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);
+  $('themeBtn').textContent='Motyw: '+THEME_LBL[t];
+  try{localStorage.setItem('mc-theme',t);}catch(e){}
+  requestAnimationFrame(()=>{TABS[current()][2]();});
+}
+let THEME='auto';try{const v=localStorage.getItem('mc-theme');if(THEMES.includes(v))THEME=v;}catch(e){}
+$('themeBtn').onclick=()=>{THEME=THEMES[(THEMES.indexOf(THEME)+1)%3];applyTheme(THEME);};
+
+let FX=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setFx(on){FX=on;document.body.classList.toggle('nofx',!on);$('fxBtn').textContent='Efekty: '+(on?'wł.':'wył.');$('fxBtn').setAttribute('aria-pressed',on);$('fxBtn').classList.toggle('on',!on);if(on)galton.start();else galton.stop();}
+$('fxBtn').onclick=()=>setFx(!FX);
+
+const tabsEl=document.querySelector('.tabs');const ink=document.createElement('span');ink.className='tabInk';tabsEl.appendChild(ink);
+function moveInk(){const t=document.querySelector('.tab[aria-selected=true]');if(!t)return;ink.style.left=t.offsetLeft+'px';ink.style.width=t.offsetWidth+'px';}
+
+const revObs='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');revObs.unobserve(e.target);}}),{threshold:.08}):null;
+document.querySelectorAll('.wrap > .card, .trust > .card, .grid > .card, .tabs').forEach((el,i)=>{if(!revObs||!FX)return;el.classList.add('reveal');el.style.transitionDelay=(i%3)*70+'ms';revObs.observe(el);});
+
+document.addEventListener('pointermove',e=>{if(!FX||e.pointerType!=='mouse')return;const c=e.target.closest&&e.target.closest('.card');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px');});
+
+const fxCv=document.createElement('canvas');fxCv.id='fxCanvas';document.body.appendChild(fxCv);
+let parts=[],fxRaf=null;
+function burst(x,y,n){
+  const cols=['#2a78d6','#7b4fd6','#d9822b','#1baf7a','#e87ba4','#eda100'];
+  for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,sp=3+Math.random()*7;
+    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-4,life:1,rot:Math.random()*6,vr:(Math.random()-.5)*.4,w:5+Math.random()*6,h:3+Math.random()*4,c:cols[i%cols.length],round:Math.random()<.35});}
+  if(!fxRaf)fxRaf=requestAnimationFrame(fxTick);
+}
+function fxTick(){
+  const dpr=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;
+  if(fxCv.width!==W*dpr||fxCv.height!==H*dpr){fxCv.width=W*dpr;fxCv.height=H*dpr;}
+  const c=fxCv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  parts.forEach(p=>{p.vy+=.22;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;p.life-=.011;
+    c.save();c.globalAlpha=Math.max(0,p.life);c.translate(p.x,p.y);c.rotate(p.rot);c.fillStyle=p.c;
+    if(p.round){c.beginPath();c.arc(0,0,p.h/1.4,0,Math.PI*2);c.fill();}else c.fillRect(-p.w/2,-p.h/2,p.w,p.h);c.restore();});
+  parts=parts.filter(p=>p.life>0&&p.y<H+40);
+  if(parts.length)fxRaf=requestAnimationFrame(fxTick);else{fxRaf=null;c.clearRect(0,0,W,H);}
+}
+function fxDone(p){
+  const panel=$(p==='a'?'panelA':p==='b'?'panelB':'panelC');
+  const ans=$(p+'_answer');ans.classList.remove('glow');void ans.offsetWidth;ans.classList.add('glow');
+  const hl=panel.querySelector('.stat.hl');
+  if(hl){hl.classList.remove('glow');void hl.offsetWidth;hl.classList.add('glow');}
+  panel.querySelectorAll('.stat .v, .meanBox .mv').forEach(v=>{v.classList.remove('pop');void v.offsetWidth;v.classList.add('pop');});
+  const tb=panel.querySelector('.ptable');
+  if(tb&&FX){tb.classList.remove('anim');void tb.offsetWidth;tb.querySelectorAll('tbody tr').forEach((r,i)=>r.style.animationDelay=(i*35)+'ms');tb.classList.add('anim');}
+  if(!FX)return;
+  const tgt=hl||ans;const r=tgt.getBoundingClientRect();
+  if(r.bottom>0&&r.top<innerHeight)burst(r.left+r.width/2,r.top+r.height/2,90);
+}
+
+const galton=(()=>{
+  const cv=$('galton'),box=cv.parentElement;let raf=null,W=0,H=0,visible=true,last=0;
+  let bins=new Array(11).fill(0),roll=null,tokens=[],wait=150,rolls=0,rest={a:5,b:2};
+  const PIPS={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],6:[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]]};
+  const COLS=['#2a78d6','#4a68d6','#6a4fd6','#7b4fd6','#9a5fc0','#b86a9a','#d9822b'];
+  function size(){const dpr=window.devicePixelRatio||1;W=box.clientWidth;H=box.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0);}
+  function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+  function drawDie(c,x,y,s,ang,face,accent){
+    c.save();c.translate(x,y);c.rotate(ang);
+    c.fillStyle='rgba(0,0,0,.10)';rr(c,-s/2+2,-s/2+4,s,s,s*0.2);c.fill();
+    c.fillStyle=css('--card');rr(c,-s/2,-s/2,s,s,s*0.2);c.fill();
+    c.lineWidth=1.5;c.strokeStyle=accent||css('--line2');c.stroke();
+    c.fillStyle=css('--ink');
+    PIPS[face].forEach(([px,py])=>{c.beginPath();c.arc(px*s*0.26,py*s*0.26,s*0.085,0,Math.PI*2);c.fill();});
+    c.restore();
+  }
+  function newRoll(){const sp=rolls<2?0.7:0.32;roll={sp,t:0,dur:900*sp,a:1+Math.floor(Math.random()*6),b:1+Math.floor(Math.random()*6),fa:rest.a,fb:rest.b,flip:0,hold:0,sent:false};}
+  function frame(ts){
+    raf=requestAnimationFrame(frame);
+    if(!visible)return;
+    const dt=Math.min(50,ts-(last||ts));last=ts;
+    if(!W)size();
+    const c=cv.getContext('2d');c.clearRect(0,0,W,H);
+    const s=Math.max(24,Math.min(38,H*0.17)),ground=Math.max(s+34,H*0.42),cx=W/2;
+    const base=H-18,top=ground+s*0.75+14,avail=Math.max(10,base-top);
+    const gap=4,bw=Math.max(6,Math.min(22,(W-40)/11-gap)),x0=cx-(11*(bw+gap)-gap)/2;
+    const maxB=Math.max(...bins,1),unit=Math.min(6,avail/Math.max(maxB,10));
+    for(let i=0;i<11;i++){
+      const h=bins[i]*unit,x=x0+i*(bw+gap);
+      c.fillStyle=COLS[Math.round(Math.abs(i-5)/5*6)];c.globalAlpha=.9;
+      roundTop(c,x,base-h,bw,h,Math.min(3,bw/2));c.globalAlpha=1;
+      c.fillStyle=css('--muted');c.font='10px system-ui,sans-serif';c.textAlign='center';c.textBaseline='top';c.fillText(i+2,x+bw/2,base+3);
+    }
+    c.strokeStyle=css('--line');c.lineWidth=1;c.beginPath();c.moveTo(x0-4,base+.5);c.lineTo(x0+11*(bw+gap),base+.5);c.stroke();
+    let ya=ground,yb=ground,xa=cx-s*0.75,xb=cx+s*0.75,anga=0,angb=0,fa=rest.a,fb=rest.b,accent=null;
+    if(!roll){wait-=dt;if(wait<=0)newRoll();}
+    if(roll){
+      roll.t+=dt;const p=Math.min(1,roll.t/roll.dur);
+      if(p<0.85){roll.flip+=dt;if(roll.flip>75){roll.flip=0;roll.fa=1+Math.floor(Math.random()*6);roll.fb=1+Math.floor(Math.random()*6);}fa=roll.fa;fb=roll.fb;}
+      else{fa=roll.a;fb=roll.b;}
+      if(p>=1){
+        roll.hold+=dt;accent='#7b4fd6';
+        const sum=roll.a+roll.b,al=Math.min(1,roll.hold/150);
+        c.globalAlpha=al;c.fillStyle='#7b4fd6';c.font='600 '+Math.round(s*0.55)+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='bottom';
+        c.fillText(sum,cx,ground-s*0.62-4-al*4);c.globalAlpha=1;
+        if(roll.hold>320*roll.sp&&!roll.sent){roll.sent=true;const i=sum-2;tokens.push({t:0,x0:cx,y0:ground-s*0.6,x1:x0+i*(bw+gap)+bw/2,i,sum});}
+        if(roll.hold>560*roll.sp){rest={a:roll.a,b:roll.b};roll=null;rolls++;wait=rolls<2?150:30;}
+      }
+    }
+    drawDie(c,xa,ya,s,anga,fa,accent);drawDie(c,xb,yb,s,angb,fb,accent);
+    tokens.forEach(k=>{
+      k.t+=dt/300;const q=Math.min(1,k.t);
+      const yEnd=base-bins[k.i]*unit-5;
+      const x=k.x0+(k.x1-k.x0)*q,y=k.y0+(yEnd-k.y0)*q-Math.sin(q*Math.PI)*22;
+      c.fillStyle=COLS[Math.round(Math.abs(k.i-5)/5*6)];c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill();
+      if(q>=1&&!k.done){k.done=true;bins[k.i]++;}
+    });
+    tokens=tokens.filter(k=>!k.done);
+    if(maxB>45){bins=new Array(11).fill(0);rolls=0;}
+  }
+  if('IntersectionObserver' in window)new IntersectionObserver(es=>{visible=es[0].isIntersecting;}).observe(box);
+  window.addEventListener('resize',size);
+  return {start(){if(!raf){last=0;raf=requestAnimationFrame(frame);}},stop(){if(raf)cancelAnimationFrame(raf);raf=null;}};
+})();
+
+renderOff();updateBHint();
+showGrowth();
+A.runAll();B.runAll();C.runAll();
+setFx(FX);moveInk();applyTheme(THEME);
+</script>
+</body>
+</html>
