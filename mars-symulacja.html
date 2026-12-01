@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baza na Marsie · Misja Ares</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: transmisja z centrum kontroli lotów; zimno, precyzyjnie, wersalikami tylko w etykietach i nagłówkach
+   IDEA: ekran misji SpaceX: czarne tło, horyzont planety, zegar T+, telemetria w cienkich liniach
+   PICTURE: krawędź Marsa widziana z orbity na wejściu, potem dwie bazy na ciemnym rdzawym gruncie i oś wydarzeń pośrodku
+   COLOUR and TYPE: czerń i biel; pomarańczowy dla Kaskady, błękit dla Agile; Barlow jako zamiennik D-DIN, Roboto Mono w datach i etykietach czasu
+   LAYOUT: horyzont i odprawa, scena na cały ekran: pasek sterowania, Kaskada przy lewej krawędzi, oś wydarzeń, Agile przy prawej */
+:root{color-scheme:dark;--bg:#000;--card:rgba(6,6,9,.8);--card2:rgba(18,19,24,.72);--ink:#f0f0fa;--ink2:#c9ccd1;--mute:#9aa0a8;--line:rgba(255,255,255,.14);--line2:rgba(255,255,255,.3);
+--rust:#ff7a3d;--onrust:#000;--wtf:#ff9a4d;--agl:#59b8ff;--life:#6fdc8c;--atm:#b9a2ff;--ok:#6fdc8c;--danger:#ff7b72;--ring:#59b8ff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:#000;color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Barlow,sans-serif;text-transform:uppercase;letter-spacing:.02em;font-weight:700}
+.cap{font:400 15px "Roboto Mono",monospace;text-transform:uppercase}
+h1,h2,h3{margin:0;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(44px,6.5vw,84px);letter-spacing:.02em;line-height:1}h2{font-size:clamp(22px,2.6vw,30px)}h3{font-size:18px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(3vw,14px)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;z-index:30;background:#fff;color:#000;padding:10px 16px;font-weight:700}.skip:focus{top:12px}
+:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+button,summary{font:500 15px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.03em;min-height:44px;min-width:44px;padding:0 20px;border-radius:4px;border:1px solid rgba(240,240,250,.35);background:rgba(0,0,0,.5);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .2s,color .2s,border-color .2s}
+button:hover,summary:hover{border-color:var(--ink);background:rgba(240,240,250,.08)}button:disabled{opacity:.35;cursor:default}
+.primary{background:rgba(240,240,250,.1);color:var(--ink);border-color:var(--ink);font-weight:600}.primary:hover{background:var(--ink);color:#000}
+.icon{padding:0;width:44px;font-size:16px;letter-spacing:0}
+/* hero */
+.hero{position:relative;overflow:hidden;min-height:clamp(480px,62vw,720px);display:flex;align-items:flex-end;background:transparent}
+.hero>svg{position:absolute;inset:0;width:100%;height:100%;-webkit-mask-image:linear-gradient(#000 62%,transparent 98%);mask-image:linear-gradient(#000 62%,transparent 98%)}
+.hero .wrap{position:relative;width:100%;padding-bottom:170px}
+.hero .cap{color:var(--ink2);margin:0 0 10px}
+.hero p{max-width:560px;font-size:19px;margin:16px 0 26px;color:var(--ink2)}
+.hero .primary{min-height:48px;padding:0 24px}
+/* brief */
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:28px}
+.brief{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:36px;margin-top:-120px;position:relative;background:rgba(8,9,11,.82);backdrop-filter:blur(8px)}
+.brief .big{font:600 clamp(22px,2.4vw,28px)/1.2 Barlow,sans-serif;margin:12px 0 14px;color:#fff}
+.brief p{margin:8px 0 0;color:var(--ink2)}.brief p b{color:#fff;font-weight:600}
+.brief ul{margin:8px 0 0;padding-left:20px;color:var(--ink2);display:grid;gap:4px}
+.brief h3{margin-top:4px}
+.src{font-size:15px;color:var(--mute)!important}
+.qs{display:grid;gap:0;margin-top:12px;border-top:1px solid var(--line)}
+.q{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line);font-weight:600;line-height:1.3;color:#fff}
+.q .n{width:36px;height:36px;border:1px solid currentColor;display:grid;place-items:center;font:700 18px "Roboto Mono",monospace}
+.q span{display:block;font-weight:400;font-size:15px;color:var(--mute);margin-top:3px}
+.q.l .n{color:var(--life)}.q.a .n{color:var(--atm)}.q.h .n{color:var(--rust)}.q.f .n{color:var(--mute)}
+/* stage */
+.stage{margin-top:36px;display:flex;flex-direction:column;gap:10px;padding:10px 0 12px;width:calc(100vw - 24px);position:relative;left:50%;translate:-50% 0}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:8px 10px;border:1px solid var(--line);background:rgba(10,11,13,.9);backdrop-filter:blur(8px)}
+.main{display:flex;align-items:center;gap:10px 16px}.transport{display:flex;gap:8px}#next{white-space:nowrap}.short{display:none}
+.clock{display:flex;align-items:baseline;gap:8px;padding:0 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock span{font:600 14px "Roboto Mono",monospace;letter-spacing:.02em;color:var(--mute);text-transform:uppercase}.clock b{font:700 36px/1 Barlow,sans-serif}.clock small{font:400 16px "Roboto Mono",monospace;color:var(--mute)}
+.scrub{flex:1 1 150px;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:160px}
+.scrub input{width:100%;height:26px;accent-color:#fff;margin:0}
+.scrub .lab{display:flex;justify-content:space-between;font:500 12.5px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--mute)}.scrub .lab b{color:var(--danger);font-weight:600}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+details.pop{position:relative}details.pop summary{list-style:none}details.pop summary::-webkit-details-marker{display:none}
+details.pop[open] summary{background:#fff;color:#000}
+.sheet{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(380px,86vw);background:#0b0c0e;border:1px solid var(--line2);padding:16px 18px;display:grid;gap:8px;text-transform:none;letter-spacing:0}
+.sheet h3{font-size:16px}
+.sheet label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink2)}
+.sheet input[type=checkbox]{width:20px;height:20px;accent-color:#fff}.sheet input[type=range]{accent-color:#fff}
+.sheet output{font-weight:700;color:#fff}.sheet p{margin:0;font-size:14.5px;color:var(--mute)}
+.leg{font-size:15px;color:var(--ink2)}.leg span{display:flex;align-items:center;gap:10px}.leg svg{width:40px;height:28px;background:#1a0b06;flex:none;border-radius:3px}
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.66fr) minmax(0,1fr);gap:10px;flex:1;min-height:0}
+.side{--tm:var(--wtf);background:var(--card);border:1px solid var(--line);border-top:2px solid var(--tm);padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.side.i{--tm:var(--agl)}
+.top2{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.side.i .top2{flex-direction:row-reverse;text-align:right}
+.top2 h2{font-size:24px;color:var(--tm);white-space:nowrap}
+.doing{margin:4px 0 0;font-size:15px;color:var(--ink2)}
+.pill{display:inline-block;font:600 12.5px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;padding:3px 8px;border:1px solid var(--line2);color:var(--mute);white-space:nowrap;margin-right:8px;vertical-align:1px}
+.side.i .doing .pill{margin:0 0 0 8px}.pill.on{border-color:var(--ok);color:var(--ok)}
+.score{text-align:right;flex:none;font-variant-numeric:tabular-nums}.side.i .score{text-align:left}
+.score b{display:block;font:700 42px/1 Barlow,sans-serif;color:var(--ink)}
+.score .lbl2{display:block;font:500 13px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+.score small{display:block;font-size:14px;font-weight:600;color:var(--tm);white-space:nowrap;min-height:1.3em}
+.map{overflow:hidden;background:#0c0605;border:1px solid var(--line)}.map svg{display:block;width:100%;height:auto;margin:0 auto}
+.hy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.mt{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;font-size:14px;color:var(--ink2)}
+.mt>span:first-child{font:600 14px/1.2 Barlow,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--ink)}
+.mt .bar2{height:3px;background:var(--line);overflow:hidden}.mt .bar2 i{display:block;height:100%;transition:width .4s}
+.mt.l .bar2 i{background:var(--life)}.mt.a .bar2 i{background:var(--atm)}
+.mt .n{font-size:13px;color:var(--mute);line-height:1.25}.mt .n.ok{color:var(--ok);font-weight:600}
+.mf{overflow:auto;position:relative;border-top:1px solid var(--line);padding:0 2px 4px;scrollbar-width:thin;scrollbar-color:#444 transparent;max-height:260px}
+.grp{margin-top:8px}.grp>p{margin:0 0 2px 8px;font:600 12.5px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--mute)}.grp>p em{font-style:normal;font-weight:400;text-transform:none;letter-spacing:0}
+.it{display:grid;grid-template-columns:5.6em minmax(0,1fr) 1.4em;gap:8px;align-items:center;padding:4px 8px;font-size:15px;line-height:1.3}
+.it .m{font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}.it .s{text-align:center;font-weight:700}
+.it.done{color:var(--ink2)}.it.done .s{color:var(--ok)}.it.todo{color:var(--mute)}
+.it.cur{background:color-mix(in srgb,var(--tm) 16%,transparent);color:#fff;box-shadow:inset 2px 0 0 var(--tm)}
+.it.next .s{color:var(--tm)}.it.cancel{color:var(--mute);text-decoration:line-through}.tbd{opacity:.6}.it del{opacity:.7}
+.chip{display:inline-block;font:600 12px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;padding:1px 7px;border:1px solid var(--agl);color:var(--agl);margin-left:6px;white-space:nowrap}
+.chip.late{color:var(--danger);border-color:var(--danger)}
+/* mission log: now card + event axis */
+.log2{background:var(--card);border:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
+.log2 header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.log2 h2{font-size:20px;white-space:nowrap}
+.keys{display:flex;gap:12px;font:600 12.5px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--mute)}
+.keys i{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:3px}
+.sec{font:600 12.5px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;gap:10px}.sec::after{content:"";flex:1;border-top:1px solid var(--line)}
+.nowc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.slot{--tm:var(--wtf);border:1px solid var(--line);border-top:2px solid var(--tm);padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-height:96px;background:var(--card2);border-radius:4px}
+.slot.i{--tm:var(--agl)}
+.slot.empty{border-top-color:var(--line);background:transparent;justify-content:center;color:var(--mute);font-size:14.5px}
+.slot.empty b{font:600 12.5px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--ink2)}
+.slot .ico{width:26px;height:26px;color:var(--tm)}
+.slot h3{font:600 19px/1.15 Barlow,sans-serif;text-transform:none;letter-spacing:0;color:var(--ink)}
+.slot p{margin:0;font-size:14px;line-height:1.4;color:var(--ink2)}
+.eff{align-self:flex-start;font:600 13.5px/1.3 Barlow,sans-serif;padding:2px 8px;border:1px solid var(--tm);color:var(--tm);border-radius:4px}
+.eff.bad{border-color:var(--danger);color:var(--danger)}.eff.good{border-color:var(--ok);color:var(--ok)}
+@media(prefers-reduced-motion:no-preference){.slot:not(.empty){animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
+.hist{flex:1 1 auto;height:0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#444 transparent;padding:2px 0 6px}
+.tl{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr);row-gap:8px;align-items:start}
+.tl::before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1px solid var(--line2)}
+.tl .mo{position:relative;z-index:1;justify-self:center;background:var(--card);border:1px solid var(--line2);font:600 13px "Roboto Mono",monospace;padding:1px 6px;margin-top:6px;font-variant-numeric:tabular-nums}
+.tl .cl{display:flex;flex-direction:column;gap:4px}.tl .cl.w{align-items:flex-end}
+.tl .quiet{grid-column:1/-1;justify-self:center;position:relative;z-index:1;background:var(--card);font:600 12.5px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--mute);padding:3px 10px;border:1px dashed var(--line2)}
+details.ev{--tm:var(--wtf);max-width:100%;border:1px solid var(--line);background:var(--card2);border-radius:4px}
+details.ev.i{--tm:var(--agl)}
+details.ev summary{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:36px;font-size:14.5px;line-height:1.3;color:var(--ink)}
+details.ev summary:focus-visible{outline:2px solid var(--ring)}
+details.ev.w summary{flex-direction:row-reverse;text-align:right}
+details.ev summary .ico{width:18px;height:18px;color:var(--tm);flex:none}
+details.ev[open]{border-color:var(--tm)}
+details.ev p{margin:0;padding:0 10px 8px;font-size:14px;color:var(--ink2)}details.ev.w p{text-align:right}
+.feedempty{color:var(--mute);font-size:15px;text-align:center;padding:24px 8px}
+.ask{display:flex;gap:12px;align-items:center;padding:10px 12px 10px 18px;background:rgba(0,0,0,.6);color:var(--ink);border:1px solid var(--ink);border-radius:4px}
+.ask[hidden]{display:none}
+.ask p{margin:0;flex:1;font-size:18px;font-weight:600;line-height:1.35}
+.ask p b{font:700 14px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;margin-right:12px}
+
+@media(min-width:1050px) and (min-height:600px){.stage{height:100dvh}.side .map{flex:1 1 0;min-height:120px;display:flex}.side .map svg{width:100%;height:100%}.side .mf{flex:none;height:clamp(96px,20vh,260px);max-height:none}}
+/* below */
+.band{padding:36px 0}
+.fig{position:relative;min-height:340px;margin-top:8px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.note{font-size:15px;color:var(--mute);margin:10px 0 0}
+.card ol{margin:14px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:12px;color:var(--ink2)}.card li b{color:#fff}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:14px;background:var(--line);border:1px solid var(--line)}
+.cmp{margin:0;background:var(--card);padding:18px;display:flex;flex-direction:column;gap:8px}
+.cmp h3{font-size:17px}.cmp svg{width:100%;height:auto;display:block}
+.cmp .pa,.cmp .pw{fill:none;stroke-width:3;stroke-linecap:round}.cmp .pa{stroke:var(--agl)}.cmp .pw{stroke:var(--wtf)}
+.cmp figcaption{font-size:15px;line-height:1.45;color:var(--ink2)}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font:600 13px "Roboto Mono",monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--ink2);margin-top:10px}
+.key i{display:inline-block;width:20px;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.sky{position:fixed;inset:0;z-index:-2;width:100%;height:100%;display:block}
+.neb{position:fixed;inset:-10%;z-index:-3;pointer-events:none;background:
+ radial-gradient(40% 32% at 12% 78%,rgba(255,122,61,.16),transparent 70%),
+ radial-gradient(36% 30% at 88% 30%,rgba(89,184,255,.14),transparent 70%),
+ radial-gradient(28% 22% at 55% 105%,rgba(185,162,255,.10),transparent 70%),#000}
+@media(prefers-reduced-motion:no-preference){.neb{animation:drift 60s ease-in-out infinite alternate}@keyframes drift{to{transform:translate(2%,-2%) scale(1.05)}}
+ .sunrise{animation:rise 7s ease-in-out infinite alternate}@keyframes rise{to{opacity:.75}}}
+.side,.log2,.card,.slot,details.ev{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.tile .bg{fill:rgba(240,240,250,.025);stroke:rgba(240,240,250,.3);stroke-width:1.5;stroke-dasharray:8 7}
+.tile .gd{fill:rgba(255,150,100,.28)}
+.tile .nm{font:600 22px Barlow,sans-serif;fill:#a3a8b0}
+.sc rect{fill:none;stroke:rgba(240,240,250,.4);stroke-dasharray:4 4}.sc text{font:600 15px Barlow,sans-serif;fill:#a3a8b0}
+.art *{stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tile.plan .art *{fill:none!important;stroke:rgba(160,200,255,.55)!important;stroke-dasharray:4 4}
+.tile .str{fill:#3a3d44;stroke:#c9ccd1}.tile .gl{fill:rgba(200,220,240,.1);stroke:#c9ccd1}.tile .dr{fill:#141518;stroke:#555}
+.tile .eq{stroke:none}.tile .lt{fill:#2a2c31;stroke:#555}.tile .lt2{fill:none;stroke:#555}
+.tile.shell .eq,.tile.shell .lt,.tile.shell .lt2{display:none}
+.tile.shell .bg{fill:rgba(240,240,250,.04);stroke:rgba(240,240,250,.6);stroke-dasharray:none}.tile.shell .nm{fill:#e6e6ee}
+.tile.shell .sc rect{stroke:#c9ccd1;stroke-dasharray:none}.tile.shell .sc text{fill:#e6e6ee}
+.tile.idle .bg{fill:#1b1c20;stroke:#80858d;stroke-dasharray:none}.tile.idle .nm{fill:#f0f0fa}
+.tile.idle .eq{fill:#6b6f76}.tile.idle .eq.g,.tile.idle .eq.p,.tile.idle .eq.w{stroke:none}.tile.idle path.eq{fill:none;stroke:#7d8189}
+.tile.idle .sc rect{fill:#3a3d44;stroke:none}.tile.idle .sc text{fill:#e6e6ee}
+.tile.on .bg{fill:#17181c;stroke:#f0f0fa;stroke-width:2;stroke-dasharray:none}.tile.on .nm{fill:#fff}
+.tile.on .str{fill:#d4d7dd;stroke:#fff}.tile.on .gl{fill:rgba(150,205,255,.22);stroke:#eaf4ff}.tile.on .dr{fill:#2a2b30;stroke:#9aa0a8}
+.tile.on .eq.g{fill:#6fdc8c}.tile.on path.eq.g{fill:none;stroke:#6fdc8c}
+.tile.on .eq.p{fill:#b9a2ff}.tile.on path.eq.p{fill:none;stroke:#b9a2ff}
+.tile.on .eq.o{fill:#c46b3c}.tile.on path.eq.o{fill:none;stroke:#ffb44d;stroke-width:3}
+.tile.on .eq.w{fill:#f0f0fa}.tile.on path.eq.w{fill:none;stroke:#f0f0fa;stroke-width:2.5}
+.tile.on .eq.b{fill:#9fd6ff}.tile.on path.eq.b{fill:none;stroke:#9fd6ff;stroke-width:3}
+.tile .eq.k{fill:#2a2b30}.tile.on .eq.k{fill:#1a1b1e;stroke:#9aa0a8;stroke-width:2}
+.tile.on .lt{fill:#ffd79c;stroke:#ffe9c4}.tile.on .lt2{stroke:#ffd79c}
+.tile.on .sc rect{fill:#f0f0fa;stroke:none}.tile.on .sc text{fill:#000}
+.tile.earth .bg{fill:rgba(240,240,250,.03);stroke:rgba(240,240,250,.25);stroke-dasharray:none}.tile.earth .nm{fill:#c9ccd1;font-size:20px}
+.tile.earth .eq.w{fill:#c9ccd1}.tile.earth path.eq.w{fill:none;stroke:#c9ccd1;stroke-width:2.5}.tile.earth .lt2{stroke:#9fd6ff}
+.tile.earth .sc rect{stroke:rgba(240,240,250,.35);stroke-dasharray:none}.tile.earth .sc text{fill:#c9ccd1}
+.nb rect{fill:#000;stroke:#f0f0fa;stroke-width:2}.nb text{font:700 24px Barlow,sans-serif;fill:#f0f0fa;text-anchor:middle}
+.tile.earth .nb rect{stroke:#6c7078}.tile.earth .nb text{fill:#c9ccd1;font-size:20px}
+.tn{fill:none;stroke:rgba(240,240,250,.3);stroke-width:4;stroke-dasharray:2 9;stroke-linecap:round}
+.tn.on{stroke:#d9dae0;stroke-width:10;stroke-dasharray:none}
+.tl2{font:500 15px "Roboto Mono",monospace;fill:#a3a8b0;text-anchor:middle}
+.tag text{font:700 14px "Roboto Mono",monospace;fill:#000;text-anchor:middle}
+.ring{fill:none;stroke-width:3}
+.icebg{fill:#0c2433;stroke:#9fd6ff;stroke-width:2}.icef{fill:none;stroke:#dff2ff;stroke-width:2.4;stroke-linecap:round}
+.zbg{fill:#2b2410;stroke:#ffd36b;stroke-width:2}.zz{font:700 14px Barlow,sans-serif;fill:#ffd36b;text-anchor:middle}
+@media(prefers-reduced-motion:no-preference){.tile.new{transform-box:fill-box;transform-origin:center;animation:build .6s cubic-bezier(.2,.8,.2,1)}.tn.nw{animation:flow 1s ease-out}
+ .tile.on .lt{animation:glow 3.2s ease-in-out infinite}
+ @keyframes build{from{transform:scale(.86);opacity:.2}}@keyframes flow{from{stroke-dasharray:0 600}to{stroke-dasharray:600 0}}@keyframes glow{50%{fill:#ffe9c4}}}
+
+@media(max-width:1100px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1049px){.bar{position:sticky;top:6px;z-index:10}.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.log2{grid-column:1/-1;order:3}.hist{height:auto;max-height:420px}}
+@media(max-width:860px){.brief{grid-template-columns:minmax(0,1fr);margin-top:-80px}}
+@media(max-width:700px){.board{grid-template-columns:minmax(0,1fr)}.nowc{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){html{scroll-padding-bottom:96px}body{padding-bottom:84px}.bar{position:static;backdrop-filter:none;-webkit-backdrop-filter:none}.main button{flex:none}.stage{left:auto;translate:none;width:auto}
+  .main{position:fixed;left:8px;right:8px;bottom:8px;z-index:15;background:#0b0c0e;border:1px solid var(--line2);padding:8px;justify-content:space-between}
+  .main .clock span{display:none}.main .clock b{font-size:26px}.full{display:none}.short{display:inline}.main button{letter-spacing:.05em;padding:0 12px;font-size:15px}.main .icon{padding:0}
+  .four{grid-template-columns:minmax(0,1fr)}.card{padding:20px}.ask p{font-size:16px}.lbl{font-size:24px}.tl{grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+</head>
+<body>
+<div class="neb" aria-hidden="true"></div><canvas class="sky" id="sky" aria-hidden="true"></canvas>
+<a class="skip" href="#sim">Przejdź do symulacji</a>
+<header class="hero">
+  <svg viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<radialGradient id="mars" cx=".38" cy=".06" r=".8"><stop offset="0" stop-color="#f0915a"/><stop offset=".22" stop-color="#c8582a"/><stop offset=".5" stop-color="#7a2b10"/><stop offset=".78" stop-color="#2a0c04"/><stop offset="1" stop-color="#0a0302"/></radialGradient>
+<radialGradient id="atm" cx=".5" cy=".5" r=".5"><stop offset=".9" stop-color="#ff8a4d" stop-opacity="0"/><stop offset=".955" stop-color="#ff9a5c" stop-opacity=".45"/><stop offset=".975" stop-color="#9fd0ff" stop-opacity=".25"/><stop offset="1" stop-color="#9fd0ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".08" stop-color="#ffe4c4" stop-opacity=".7"/><stop offset=".35" stop-color="#ff9a5c" stop-opacity=".18"/><stop offset="1" stop-color="#ff9a5c" stop-opacity="0"/></radialGradient>
+<linearGradient id="flare" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#ffe7cf" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="term" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".97"/><stop offset=".42" stop-color="#000" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+<linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".9"/></linearGradient>
+<filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".012 .03" numOctaves="4" seed="3"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .03  0 0 0 0 .01  0 0 0 .55 -.12"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+<clipPath id="disc"><circle cx="1180" cy="1560" r="1120"/></clipPath>
+</defs>
+<circle cx="1180" cy="1560" r="1190" fill="url(#atm)"/>
+<circle cx="1180" cy="1560" r="1120" fill="url(#mars)"/>
+<g clip-path="url(#disc)"><rect x="0" y="380" width="1600" height="400" fill="#fff" filter="url(#rough)"/>
+<g fill="#3a1307" opacity=".42"><ellipse cx="840" cy="560" rx="44" ry="17"/><ellipse cx="1020" cy="480" rx="26" ry="10"/><ellipse cx="1260" cy="528" rx="60" ry="24"/><ellipse cx="1440" cy="452" rx="32" ry="12"/><ellipse cx="1120" cy="630" rx="36" ry="14"/><ellipse cx="1540" cy="610" rx="48" ry="19"/><ellipse cx="720" cy="670" rx="30" ry="11"/></g>
+<path d="M600 640Q900 560 1250 600T1600 560" fill="none" stroke="#2a0c04" stroke-width="18" opacity=".35"/></g>
+<circle cx="1180" cy="1560" r="1120" fill="url(#term)"/>
+<circle cx="1180" cy="1560" r="1121" fill="none" stroke="#ffc39a" stroke-opacity=".75" stroke-width="2.5"/>
+<g class="sunrise"><circle cx="1010" cy="452" r="260" fill="url(#sun)"/><rect x="560" y="450" width="900" height="3" fill="url(#flare)"/></g>
+<g class="phobos"><circle cx="420" cy="150" r="13" fill="#6b5a50"/><circle cx="424" cy="147" r="13" fill="#000" opacity=".55"/></g>
+
+</svg>
+  <div class="wrap">
+    <p class="cap">Misja Ares · 20 miesięcy · 2 zespoły</p>
+    <h1>Baza na Marsie</h1>
+    <p>Dwa zespoły, ten sam cel, te same zasoby na start. Który szybciej zbliży się do odpowiedzi na pytania nurtujące ludzkość?</p>
+    <button class="primary" id="cta">Przejdź do symulacji ↓</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="brief card">
+    <div>
+      <h2>Odprawa: po co budujemy tę bazę?</h2>
+      <p class="big">Pierwszy dom ludzi na Marsie, który sam się utrzymuje i pracuje dla nauki.</p>
+      <p><b>Cel misji:</b> w ciągu 20 miesięcy uruchomić na Marsie bezpieczną, samowystarczalną bazę, w której czteroosobowa załoga mieszka, prowadzi zaawansowane badania terenowe i sprawdza, czy można tu produkować paliwo na dalsze loty.</p>
+      <p><b>Po czym poznamy, że się udało:</b></p>
+      <ul><li>Załoga mieszka i pracuje w bazie bezpiecznie.</li><li>Baza sama wytwarza żywność.</li><li>Mamy dość dowodów, żeby odpowiedzieć na hipotezy 1 i 2.</li><li>Wiemy, czy produkcja paliwa na miejscu się opłaca.</li></ul>
+      <p class="src">Cel opisuje efekt, a nie listę modułów. Co i w jakiej kolejności zbudować, zespoły ustalają same.</p>
+    </div>
+    <div>
+      <h3>Kluczowe hipotezy (backlog wartości)</h3>
+      <div class="qs">
+        <div class="q l"><span class="n">1</span><div>Astrobiologia: czy na Marsie istniało życie?<span>Analiza skał, lodu i śladów mikroorganizmów.</span></div></div>
+        <div class="q a"><span class="n">2</span><div>Geologia i fizyka: dlaczego planeta straciła atmosferę i pole magnetyczne?<span>Głębokie rdzenie lodowe, pomiary atmosfery.</span></div></div>
+        <div class="q h"><span class="n">3</span><div>Efektywność ludzi: czy naukowcy na miejscu realnie przyspieszają badania w porównaniu z robotami?<span>Bez opóźnienia łączności z Ziemią, sięgającego 44 minut w obie strony.</span></div></div>
+        <div class="q f"><span class="n">4</span><div>Logistyka: czy baza może stać się punktem przesiadkowym dalszej eksploracji?<span>Grawitacja to 38% ziemskiej, a lokalny lód i CO₂ pozwalają pozyskać paliwo taniej niż przywożąc je z Ziemi.</span></div></div>
+      </div>
+      <p class="src">Symulacja śledzi hipotezy 1–3. Hipoteza 4 czeka na kolejny przyrost.</p>
+    </div>
+  </section>
+
+  
+
+  <section class="stage" id="sim" aria-labelledby="simh" tabindex="-1">
+    <h2 id="simh" class="sr">Symulacja misji</h2>
+    <div class="bar" role="toolbar" aria-label="Sterowanie symulacją">
+      <div class="main"><div class="clock" aria-hidden="true"><span>T+ miesiąc</span><b id="wk">0</b><small>/ 20</small></div>
+      <div class="transport">
+        <button class="icon" id="back" aria-label="Poprzedni miesiąc" title="Poprzedni miesiąc (←)">◀</button>
+        <button class="primary" id="next" title="Następny miesiąc (→)">Rozpocznij misję ▶</button>
+        <button id="play" aria-pressed="false" title="Odtwarzaj automatycznie (spacja)">Odtwarzaj</button>
+      </div></div>
+      <div class="scrub">
+        <label class="sr" for="tl">Oś czasu misji</label>
+        <input type="range" id="tl" min="0" max="20" value="0" step="1">
+        <div class="lab" aria-hidden="true"><span>start</span><b id="cut"></b><span>20</span></div>
+      </div>
+      <div class="tools">
+        <details class="pop" id="pset"><summary aria-label="Scenariusz misji">Scenariusz</summary>
+          <div class="sheet">
+            <h3>Scenariusz misji</h3>
+            <label><input type="checkbox" id="change" checked> Załoga odkrywa lód wodny</label>
+            <label for="stop">Koniec budżetu po miesiącu <output id="stopv">14</output></label>
+            <input type="range" id="stop" min="4" max="14" value="14" aria-label="Miesiąc końca budżetu">
+            <label><input type="checkbox" id="asks" checked> Pokazuj pytania do sali</label>
+            <p>Zmiana scenariusza przelicza obie bazy od nowa.</p>
+          </div></details>
+        <details class="pop" id="pleg"><summary aria-label="Legenda mapy">Legenda</summary>
+          <div class="sheet leg">
+            <h3>Jak czytać mapę</h3>
+            <span><svg viewBox="0 0 40 28" aria-hidden="true"><path d="M8 22A12 12 0 0 1 32 22Z" fill="none" stroke="rgba(160,200,255,.7)" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Niebieski szkic: w planie</span>
+            <span><svg viewBox="0 0 40 28" aria-hidden="true"><path d="M8 22A12 12 0 0 1 32 22Z" fill="#3a3d44" stroke="#c9ccd1" stroke-width="1.5"/></svg>Sama konstrukcja: pusta kopuła lub hangar</span>
+            <span><svg viewBox="0 0 40 28" aria-hidden="true"><path d="M8 22A12 12 0 0 1 32 22Z" fill="rgba(200,220,240,.1)" stroke="#c9ccd1" stroke-width="1.5"/><rect x="14" y="17" width="12" height="4" fill="#6b6f76"/></svg>Szare wyposażenie, zgaszone światła: czeka na załogę lub tunel</span>
+            <span><svg viewBox="0 0 40 28" aria-hidden="true"><path d="M8 22A12 12 0 0 1 32 22Z" fill="rgba(150,205,255,.25)" stroke="#fff" stroke-width="1.5"/><path d="M15 20v-5M20 20v-6M25 20v-5" stroke="#6fdc8c" stroke-width="2"/><circle cx="20" cy="11" r="1.6" fill="#ffd79c"/></svg>Kolory i światła: pracuje, liczba to wyniki w miesiącu</span>
+            <span><svg viewBox="0 0 40 28" aria-hidden="true"><path d="M6 14H34" stroke="#d9dae0" stroke-width="5"/></svg>Gruba linia: tunel zbudowany, kropki: w planie</span>
+            <p>Hipoteza 1: czy na Marsie istniało życie? Hipoteza 2: dlaczego Mars stracił atmosferę i pole magnetyczne? Każda potrzebuje 500 wyników, żeby mieć dość dowodów.</p>
+            <p>„+25%” przy mesie: wypoczęta załoga bada o 25% więcej. „Nowe” oznacza element zbudowany w tym miesiącu.</p>
+            <p>Klawisze: strzałki ← → zmieniają miesiąc, spacja włącza odtwarzanie, Home wraca na początek.</p>
+          </div></details>
+        <button class="icon" id="fs" aria-label="Pełny ekran" title="Pełny ekran">⛶</button>
+      </div>
+    </div>
+    <div class="board" id="board"></div>
+    <div class="ask" id="ask" hidden><p id="askp"></p><button id="askx" aria-label="Ukryj pytania do sali">Ukryj</button></div>
+    <div class="sr" aria-live="polite" id="live"></div>
+  </section>
+
+</main>
+
+<section class="band"><div class="wrap">
+  <div class="card">
+    <h2>Telemetria nauki: ile wyników zebrała każda baza</h2>
+    <div class="fig"><svg id="chart" role="img" aria-label="Łączna liczba wyników naukowych w kolejnych miesiącach dla obu zespołów i dla samych łazików"></svg></div>
+    <p class="note">Punkty, tempo „jeden element na miesiąc” i proporcja człowiek–łazik są umowne i służą do porównania zespołów. Linia przerywana pokazuje, co dałyby same łaziki sterowane z Ziemi.</p>
+  </div>
+  <div class="card" style="margin-top:20px"><h2>Raport po misji: co tu widać</h2><ol id="take"></ol></div>
+  <div class="card" style="margin-top:20px">
+    <h2>Kaskada a podejście zwinne w czterech wykresach</h2>
+    <p class="key"><span><i style="border-color:var(--agl)"></i>Zespół Agile</span><span><i style="border-color:var(--wtf)"></i>Zespół Kaskadowy</span></p>
+    <div class="four">
+      <figure class="cmp"><h3>Zdolność do zmian</h3><svg viewBox="0 0 300 172" role="img" aria-label="Zdolność do zmian w czasie"><path d="M30 10V150H290" fill="none" stroke="currentColor" stroke-opacity=".7" stroke-width="2"/><text x="160" y="166" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".7">czas</text><path class="pw" d="M30 22C60 100 150 140 290 145"/><path class="pa" d="M30 22C60 42 120 46 290 50"/></svg><figcaption>Zespół Agile może zmieniać plan przez całą misję, a w kaskadzie każdy zbudowany element sprawia, że zmiana jest coraz droższa.</figcaption></figure>
+      <figure class="cmp"><h3>Ryzyko</h3><svg viewBox="0 0 300 172" role="img" aria-label="Ryzyko w czasie"><path d="M30 10V150H290" fill="none" stroke="currentColor" stroke-opacity=".7" stroke-width="2"/><text x="160" y="166" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".7">czas</text><path class="pw" d="M30 25C170 25 268 60 286 148"/><path class="pa" d="M30 25C50 100 150 140 290 146"/></svg><figcaption>W kaskadzie ryzyko długo pozostaje wysokie, bo założenia sprawdzają się dopiero po przylocie załogi. Zespół Agile sprawdza hipotezy w każdej iteracji.</figcaption></figure>
+      <figure class="cmp"><h3>Wartość biznesowa</h3><svg viewBox="0 0 300 172" role="img" aria-label="Wartość w czasie"><path d="M30 10V150H290" fill="none" stroke="currentColor" stroke-opacity=".7" stroke-width="2"/><text x="160" y="166" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".7">czas</text><path class="pw" d="M30 148C160 148 270 140 290 20"/><path class="pa" d="M30 148C60 60 180 25 290 20"/></svg><figcaption>Zespół Agile dostarcza wyniki naukowe od początku misji, kaskadowy dopiero pod koniec, nawet jeśli obie bazy dochodzą do podobnej postaci.</figcaption></figure>
+      <figure class="cmp"><h3>Widoczność postępu</h3><svg viewBox="0 0 300 172" role="img" aria-label="Widoczność postępu w czasie"><path d="M30 10V150H290" fill="none" stroke="currentColor" stroke-opacity=".7" stroke-width="2"/><text x="160" y="166" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".7">czas</text><path class="pw" d="M30 30C60 160 260 160 290 30"/><path class="pa" d="M30 30 Q46.25 56 62.5 30 Q78.75 56 95 30 Q111.25 56 127.5 30 Q143.75 56 160 30 Q176.25 56 192.5 30 Q208.75 56 225 30 Q241.25 56 257.5 30 Q273.75 56 290 30"/></svg><figcaption>Każdy przyrost pokazuje działającą część bazy. W kaskadzie widać dużo na starcie (plan) i na końcu, a w środku tylko raporty postępu.</figcaption></figure>
+    </div>
+    <p class="note">Wykresy poglądowe: pokazują typowy przebieg obu podejść, a nie wyniki tej symulacji.</p>
+  </div>
+  
+</div></section>
+
+<script>
+{const c=document.getElementById('sky'),x=c.getContext('2d'),RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W,H,D,stars=[],shoot=null,last=0;
+function init(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0);
+ const n=Math.round(W*H/2600);stars=Array.from({length:n},()=>{const z=Math.random();return{x:Math.random()*W,y:Math.random()*H,z,r:z<.7?.5+Math.random()*.5:z<.95?.9+Math.random()*.6:1.5+Math.random()*.8,p:Math.random()*6.28,s:.4+Math.random()*1.6,t:Math.random()<.12?(Math.random()<.5?'#ffd2b0':'#bfe2ff'):'#fff'}})}
+function frame(ts){const dt=Math.min(50,ts-last)||16;last=ts;x.clearRect(0,0,W,H);const sy=scrollY;
+ for(const st of stars){const sp=.004+st.z*.02;if(!RM){st.x-=sp*dt*.6;if(st.x<-2)st.x=W+2}
+  const py=((st.y-sy*st.z*.18)%H+H)%H,tw=RM?1:.65+.35*Math.sin(st.p+ts*.001*st.s);
+  x.globalAlpha=(.25+st.z*.75)*tw;x.fillStyle=st.t;x.beginPath();x.arc(st.x,py,st.r,0,6.283);x.fill();
+  if(st.r>1.6){x.globalAlpha*=.25;x.beginPath();x.arc(st.x,py,st.r*3,0,6.283);x.fill()}}
+ if(!RM){if(!shoot&&Math.random()<.0025){shoot={x:Math.random()*W*.8+W*.2,y:Math.random()*H*.4,l:0}}
+  if(shoot){shoot.l+=dt;const k=shoot.l/900,len=140,dx=-Math.cos(.5),dy=Math.sin(.5),hx=shoot.x+dx*shoot.l*.7,hy=shoot.y+dy*shoot.l*.7;
+   const g=x.createLinearGradient(hx,hy,hx-dx*len,hy-dy*len);g.addColorStop(0,'rgba(255,255,255,'+(1-k)+')');g.addColorStop(1,'rgba(255,255,255,0)');
+   x.globalAlpha=1;x.strokeStyle=g;x.lineWidth=1.6;x.beginPath();x.moveTo(hx,hy);x.lineTo(hx-dx*len,hy-dy*len);x.stroke();if(k>=1)shoot=null}}
+ x.globalAlpha=1;if(!RM&&!document.hidden)requestAnimationFrame(frame)}
+init();addEventListener('resize',()=>{init();if(RM)frame(0)});
+if(RM){frame(0);addEventListener('scroll',()=>frame(0),{passive:true})}else{requestAnimationFrame(frame);document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestAnimationFrame(frame)})}}
+</script>
+<script>
+{
+const H=20,TL=500,TA=500;
+const U={plan1:'Specyfikacja całej bazy i wszystkich wymagań',plan2:'Projekt szczegółowy i harmonogram',disc:'Cel misji, wstępny plan, podział na małe przyrosty',
+ brama:'Moduł załogi z podtrzymywaniem życia',p1:'Tunel, odcinek 1',p2:'Tunel, odcinek 2',fA:'Kopuła szklarni',aA:'Uprawy w szklarni',fB:'Kopuła laboratorium',aB:'Aparatura laboratorium',
+ fC:'Hangar C',aC:'Hangar C: łazik dalekiego zasięgu',aCi:'Hangar C: wiertnia lodu',fD:'Kopuła stacji badań atmosfery',aD:'Stacja atmosfery i magnetometr',kaw:'Mesa i moduł wypoczynku'};
+const BL={w:[['Planowanie: 2 miesiące',['plan1','plan2']],['Etap 1: Kopuły',['fA','fB','fC','fD']],['Etap 2: Tunele',['p1','p2']],['Etap 3: Wyposażenie',['aA','aB','aC','aD']],['Etap 4: Załoga i mesa',['brama','kaw']]],
+ i:[['Discovery: 1 miesiąc',['disc']],['Przyrost 1: Ludzie na Marsie',['brama']],['Przyrost 2: Szklarnia',['p1','fA','aA']],['Przyrost 3: Laboratorium',['fB','aB']],['Przyrost 4: Mesa',['kaw']],['Przyrost 5: Hangar C',['p2','fC','aC']],['Przyrost 6: Badania atmosfery',['fD','aD']]]};
+const BLI2=[['Discovery: 1 miesiąc',['disc']],['Przyrost 1: Ludzie na Marsie',['brama']],['Przyrost 2: Szklarnia',['p1','fA','aA']],['Przyrost 3: Mesa',['kaw']],['Przyrost 4: Laboratorium',['fB','aB']],['Przyrost 5: Hangar C',['p2','fC','aC']],['Przyrost 6: Badania atmosfery',['fD','aD']]];
+const blOf=(s,mv)=>s==='i'&&mv?BLI2:BL[s];
+const flat=b=>{const o=[],g=[];b.forEach(([n,it])=>it.forEach(u=>{o.push(u);g.push(n)}));return [o,g]};
+const LANE={w:['Zespół Kaskadowy','Dwa miesiące planowania całej bazy, potem wszystkie kopuły, tunele i wyposażenie. Załoga przylatuje na końcu.'],
+ i:['Zespół Agile','Miesiąc discovery, potem małe przyrosty. Pierwszy z nich: ludzie na Marsie.']};
+const ENC={A:['fA','aA','p1'],B:['fB','aB','p1'],C:['fC','aC','p2'],D:['fD','aD','p2']};
+const AN={A:['plant','Szklarnia'],B:['flask','Laboratorium'],lwy:['rover','Łazik dalekobieżny'],ping:['drill','Wiertnia lodu'],D:['dish','Stacja atmosfery']};
+const PHYS=u=>!['plan1','plan2','disc'].includes(u);
+function vals(ch){return {crew:[4,4],A:[5,0],B:[15,5],lwy:ch?[2,8]:[5,15],ping:[20,15],D:[0,20]}}
+const L={
+ w1:'Planujemy całą bazę z góry: wymagania, specyfikacje, projekt.',
+ w2:'Plan gotowy: 12 elementów w ustalonej kolejności, załoga przyleci w 13. miesiącu.',
+ prog:'Prace idą zgodnie z planem.',
+ i1:'Discovery: zespół ustala cel misji, wstępny plan i dzieli bazę na małe przyrosty. Pierwszy przyrost to ludzie na Marsie.',
+ open:'Załoga ląduje i zaczyna badania w terenie.',
+ wch:'Załoga od razu znajduje lód wodny 2 km od bazy i potrzebuje wiertni. Łazik już stoi w hangarze, więc zmiana oznacza przebudowę.',
+ fb:'Załoga znajduje lód wodny 2 km od bazy. Zamiast łazika, który miał służyć do poszukiwania surowców, planujemy wiertnię lodu.',
+ ci:'Do hangaru C trafia wiertnia. Zespół pozyskuje próbki do badań i surowce do produkcji paliwa.',cx:'Do hangaru C trafia łazik dalekiego zasięgu.',
+ tired:'Załoga zgłasza zmęczenie i spadek wydajności. Przesuwamy w planie mesę z 8. na 6. miesiąc. Efekt: o 25% więcej badań.',
+ stopOk:'Agencja kończy finansowanie. Załoga pracuje w tym, co już powstało.',stopNo:'Agencja kończy finansowanie. Baza bez załogi: wyniki dają tylko łaziki z Ziemi.'};
+
+function sim(s,ch,stop){
+  const V=vals(ch),out=[],built=new Set(),log=[];let ord=flat(BL[s])[0],moved=false,cA='lwy',plan='lwy',cL=0,cAt=0,openFrom=null,fb=false,hitL=null,hitA=null,crewM=0,pi=-1;
+  out.push({w:0,job:null,built:new Set(),cA,plan,v:0,cum:0,cL:0,cAt:0,act:{},crew:false,crewM:0,log:[],hitL,hitA,moved});
+  for(let w=1;w<=H;w++){
+    let job=null;
+    if(w<=ord.length&&w<=stop){job=ord[w-1];
+      if(job==='aC'){cA=plan;if(s==='i')log.push([w,cA==='ping'?L.ci:L.cx])}
+      if(job==='plan1')log.push([w,L.w1]);if(job==='plan2')log.push([w,L.w2]);if(job==='disc')log.push([w,L.i1]);
+      if(s==='w'&&w>=3&&PHYS(job)&&job!=='brama'&&job!=='kaw'){const e=[w,L.prog,w===3?'3':'3–'+w];if(pi<0){pi=log.length;log.push(e)}else log[pi]=e}
+      built.add(job)}
+    const crew=built.has('brama'),act={};let l=1,a=1;
+    if(crew){let hl=V.crew[0],ha=V.crew[1];act.crew=V.crew[0]+V.crew[1];
+      for(const k in ENC){const [f,an,p]=ENC[k];if(built.has(f)&&built.has(an)&&built.has(p)){const x=V[k==='C'?cA:k];act[k]=x[0]+x[1];hl+=x[0];ha+=x[1]}}
+      const m=built.has('kaw')?1.25:1;l+=Math.round(hl*m);a+=Math.round(ha*m);crewM++}
+    if(crew&&openFrom===null){openFrom=w;log.push([w,L.open]);if(s==='w'&&ch)log.push([w,L.wch])}
+    if(s==='i'&&ch&&!fb&&openFrom!==null&&w>openFrom&&!built.has('aC')){fb=true;plan='ping';log.push([w,L.fb])}
+    if(s==='i'&&w===5&&!moved){moved=true;ord=flat(BLI2)[0];log.push([w,L.tired])}
+    if(w===stop+1&&stop<ord.length)log.push([w,crew?L.stopOk:L.stopNo]);
+    cL+=l;cAt+=a;if(hitL===null&&cL>=TL)hitL=w;if(hitA===null&&cAt>=TA)hitA=w;
+    out.push({w,job,built:new Set(built),cA,plan,v:l+a,cum:cL+cAt,cL,cAt,act,crew,crewM,log:log.slice(),hitL,hitA,moved});
+  }
+  return out;
+}
+
+
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('pl-PL');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let t=0,timer=null,R={},asksOn=true;
+const stopM=()=>+$('stop').value;
+function recompute(){const ch=$('change').checked;R={w:sim('w',ch,stopM()),i:sim('i',ch,stopM())}}
+
+const side=s=>`<section class="side ${s}" aria-labelledby="h-${s}">
+  <div class="top2"><div><h2 id="h-${s}">${LANE[s][0]}</h2><p class="doing" id="d-${s}"></p></div>
+    <div class="score"><b id="sc-${s}">0</b><span class="lbl2">wyników łącznie</span><small id="sv-${s}"></small></div></div>
+  <div class="map" id="m-${s}"></div>
+  <div class="hy" id="g-${s}"></div>
+  <h3 id="mh-${s}" class="sr">Manifest budowy: ${LANE[s][0]}</h3><div class="mf" id="bl-${s}" tabindex="0" aria-labelledby="mh-${s}"></div>
+</section>`;
+$('board').innerHTML=side('w')+`<section class="log2" aria-labelledby="lgh"><header><h2 id="lgh">Dziennik misji</h2><span class="keys" aria-hidden="true"><span><i style="background:var(--wtf)"></i>Kaskada</span><span><i style="background:var(--agl)"></i>Agile</span></span></header><p class="sec" id="nowh">Ten miesiąc</p><div class="nowc" id="nowc"></div><p class="sec">Wcześniej</p><div class="hist" id="hist" tabindex="0" aria-label="Wcześniejsze wydarzenia"></div></section>`+side('i');
+
+function backlog(s,S){
+  const stop=stopM(),ch=$('change').checked;let m=0;
+  return blOf(s,S.moved).map(([g,items],gi)=>{
+    const tbd=s==='i'&&gi>0&&t<1;
+    return `<div class="grp${tbd?' tbd':''}"><p>${g}${tbd?' <em>(wstępnie, ustali discovery)</em>':''}</p>`+items.map(u=>{m++;
+      let cls='todo',mark='';
+      if(m>stop&&t>stop){cls='cancel';mark='✕'}else if(m<=t){cls='done';mark='✓'}else if(m===t+1&&m<=stop){cls='next';mark='▶'}
+      if(m===t&&m<=stop)cls+=' cur';
+      let name=U[u];
+      if(u==='aC'&&s==='i'&&(S.plan==='ping'||S.cA==='ping'))name=`<del>${U.aC}</del> → ${U.aCi}<span class="chip">zmiana</span>`;
+      if(u==='kaw'&&s==='i'&&S.moved)name+=`<span class="chip">przesunięta z 8. na 6. miesiąc</span>`;
+      if(u==='aC'&&s==='w'&&ch&&S.crew)name+=`<span class="chip late">za późno na zmianę</span>`;
+      return `<div class="it ${cls}"><span class="m">miesiąc ${m}</span><span>${name}</span><span class="s" aria-hidden="true">${mark}</span><span class="sr">${{done:"gotowe",cancel:"anulowane, brak budżetu",next:"następne",todo:"w planie"}[cls.split(" ")[0]]}${cls.includes("cur")?", zbudowane w tym miesiącu":""}</span></div>`}).join('')+`</div>`}).join('');
+}
+
+
+const IC={
+ plant:'<path d="M0 14V-6"/><path d="M0 2C-12 2-14-8-14-12C-4-12 0-6 0 2Z"/><path d="M0-4C10-4 13-12 13-16C3-16 0-10 0-4Z"/>',
+ flask:'<path d="M-5-15H5M-3-15V-4L-12 11Q-13 14-10 14H10Q13 14 12 11L3-4V-15"/><path d="M-8 6H8"/>',
+ rover:'<rect x="-15" y="-6" width="30" height="12" rx="3"/><circle cx="-10" cy="10" r="4"/><circle cx="0" cy="10" r="4"/><circle cx="10" cy="10" r="4"/><path d="M8-6V-15H14"/>',
+ drill:'<path d="M-11 12L0-16L11 12M-7 2H7M0-16V16"/><path d="M-3 16L0 21L3 16"/>',
+ dish:'<path d="M-12-10A16 16 0 0 0 8 10Z"/><path d="M-2 0L8-10M0 6V15M-7 15H7"/><path d="M11-14A6 6 0 0 1 15-9"/>',
+ crew:'<circle cx="0" cy="-2" r="11"/><path d="M-7-4Q0-9 7-4V1Q0 4-7 1Z"/><path d="M-10 14Q0 6 10 14"/>',
+ mess:'<path d="M-10-8H8V6Q8 12 2 12H-4Q-10 12-10 6Z"/><path d="M8-4Q14-4 14 1Q14 6 8 5"/><path d="M-5-14Q-3-17-5-20M1-14Q3-17 1-20"/>'};
+
+
+/* illustrated station: each module drawn from the side; its state shows in the picture itself */
+const TW=230,TH=148;
+function art(kind,cx,base){
+  const dome=(r)=>`<rect class="str" x="${cx-r-6}" y="${base-8}" width="${2*r+12}" height="9" rx="3"/><path class="gl" d="M${cx-r} ${base-8}A${r} ${r} 0 0 1 ${cx+r} ${base-8}Z"/>`;
+  const plants=[-30,-10,10,30].map(d=>`<path class="eq g" d="M${cx+d} ${base-14}V${base-34}"/><ellipse class="eq g" cx="${cx+d-6}" cy="${base-28}" rx="7" ry="4"/><ellipse class="eq g" cx="${cx+d+6}" cy="${base-36}" rx="7" ry="4"/>`).join('');
+  const k={
+   A:()=>dome(58)+`<rect class="eq o" x="${cx-44}" y="${base-16}" width="88" height="8" rx="2"/>`+plants+`<circle class="lt" cx="${cx}" cy="${base-58}" r="4"/>`,
+   B:()=>dome(58)+`<rect class="eq w" x="${cx-44}" y="${base-22}" width="88" height="6" rx="2"/><path class="eq p" d="M${cx-30} ${base-46}h10M${cx-27} ${base-46}v9l-7 13h18l-7-13v-9"/><path class="eq p" d="M${cx-4} ${base-40}h8v18h-8z"/><path class="eq w" d="M${cx+22} ${base-22}v-6h14v6M${cx+29} ${base-28}l-6-18 8-4 6 16"/><rect class="lt" x="${cx-8}" y="${base-62}" width="16" height="8" rx="2"/>`,
+   lwy:()=>hangar()+`<rect class="eq w" x="${cx-26}" y="${base-30}" width="52" height="16" rx="4"/><circle class="eq k" cx="${cx-18}" cy="${base-10}" r="7"/><circle class="eq k" cx="${cx}" cy="${base-10}" r="7"/><circle class="eq k" cx="${cx+18}" cy="${base-10}" r="7"/><path class="eq w" d="M${cx+16} ${base-30}V${base-46}h10"/>`,
+   ping:()=>hangar()+`<path class="eq o" d="M${cx-22} ${base}L${cx} ${base-54}L${cx+22} ${base}M${cx-14} ${base-20}H${cx+14}M${cx-8} ${base-38}H${cx+8}"/><rect class="eq b" x="${cx+26}" y="${base-16}" width="16" height="16" rx="3"/><path class="eq b" d="M${cx} ${base-54}V${base}"/>`,
+   D:()=>`<rect class="str" x="${cx-74}" y="${base-8}" width="104" height="9" rx="3"/><path class="gl" d="M${cx-68} ${base-8}A46 46 0 0 1 ${cx+24} ${base-8}Z"/><rect class="eq p" x="${cx-44}" y="${base-34}" width="40" height="20" rx="3"/><path class="lt2" d="M${cx-40} ${base-24}l8-6 8 8 8-7 8 5"/><path class="eq w" d="M${cx+50} ${base}V${base-40}"/><path class="eq w" d="M${cx+32} ${base-48}A22 22 0 0 0 ${cx+66} ${base-30}Z"/><path class="lt2" d="M${cx+64} ${base-56}a9 9 0 0 1 7 9M${cx+68} ${base-64}a16 16 0 0 1 11 16"/>`,
+   crew:()=>`<rect class="str" x="${cx-74}" y="${base-50}" width="148" height="50" rx="25"/><rect class="str" x="${cx+66}" y="${base-34}" width="18" height="22" rx="4"/>`+[-42,-14,14,42].map(d=>`<circle class="lt" cx="${cx+d}" cy="${base-25}" r="9"/>`).join('')+`<path class="eq w" d="M${cx-42} ${base-29}a5 5 0 1 1 0.1 0M${cx+14} ${base-29}a5 5 0 1 1 0.1 0"/>`,
+   mess:()=>`<rect class="str" x="${cx-62}" y="${base-50}" width="124" height="50" rx="10"/><rect class="lt" x="${cx-48}" y="${base-42}" width="96" height="26" rx="4"/><path class="eq w" d="M${cx-30} ${base-22}h60M${cx-22} ${base-22}v-4h10v4M${cx+8} ${base-22}v-6h12v6"/><path class="lt2" d="M${cx-18} ${base-58}q4-5 0-10M${cx+14} ${base-58}q4-5 0-10"/>`,
+   earth:()=>`<rect class="eq w" x="${cx-26}" y="${base-28}" width="52" height="15" rx="4"/><circle class="eq k" cx="${cx-17}" cy="${base-8}" r="7"/><circle class="eq k" cx="${cx}" cy="${base-8}" r="7"/><circle class="eq k" cx="${cx+17}" cy="${base-8}" r="7"/><path class="eq w" d="M${cx+14} ${base-28}V${base-48}M${cx+6} ${base-52}h16"/><path class="lt2" d="M${cx+28} ${base-58}a8 8 0 0 1 6 8M${cx+32} ${base-64}a15 15 0 0 1 10 14"/>`};
+  function hangar(){return `<path class="str" d="M${cx-68} ${base}V${base-50}Q${cx-68} ${base-64} ${cx-54} ${base-64}H${cx+54}Q${cx+68} ${base-64} ${cx+68} ${base-50}V${base}Z"/><rect class="dr" x="${cx-50}" y="${base-56}" width="100" height="56" rx="3"/>`}
+  return k[kind]?k[kind]():'';
+}
+function tile(x,y,w,h,st,kind,name,status,num,isNew,s,extra){
+  const tm=s==='w'?'var(--wtf)':'var(--agl)',base=h-36,cx=w/2+12;
+  const nb=num?(()=>{const wd=num.length*16+24;return `<g class="nb" transform="translate(${w-8} -18)"><rect x="${-wd}" width="${wd}" height="32" rx="6"/><text x="${-wd/2}" y="24">${num}</text></g>`})():'';
+  const cw=status.length*9+24;
+  return `<g transform="translate(${x} ${y})"><g class="tile ${st}${isNew?' new':''}">
+   <rect class="bg" width="${w}" height="${h}" rx="12"/>
+   ${isNew?`<rect class="ring" x="-5" y="-5" width="${w+10}" height="${h+10}" rx="16" style="stroke:${tm}"/>`:''}
+   <rect class="gd" x="10" y="${base}" width="${w-20}" height="3" rx="1.5"/>
+   <g class="art" transform="translate(${cx} ${base}) scale(1.12) translate(${-cx} ${-base})">${art(kind,cx,base)}</g>
+   <text class="nm" x="14" y="30">${name}</text>
+   <g class="sc" transform="translate(12 ${h-28})"><rect width="${cw}" height="22" rx="11"/><text x="12" y="16">${status}</text></g>
+   ${nb}${isNew?`<g class="tag" transform="translate(14 -14)"><rect width="66" height="24" rx="4" style="fill:${tm}"/><text x="33" y="17">NOWE</text></g>`:''}
+   ${extra||''}</g></g>`;
+}
+function mapSVG(s,S){
+  const b=S.built,J=S.job==='aCi'?'aC':S.job,tired=S.crew&&!b.has('kaw')&&S.crewM>3;
+  let g=`<svg viewBox="0 0 760 504" role="img" aria-label="Mapa bazy: ${LANE[s][0]}, miesiąc ${S.w}"><defs>
+   <pattern id="grid-${s}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(240,240,250,.04)"/></pattern>
+   <radialGradient id="gr-${s}" cx=".5" cy=".5" r=".75"><stop offset="0" stop-color="#2b120a"/><stop offset="1" stop-color="#0c0605"/></radialGradient></defs>
+   <rect width="760" height="504" fill="url(#gr-${s})"/><rect width="760" height="504" fill="url(#grid-${s})"/>`;
+  const T=(d,on,nw)=>`<path class="tn${on?' on':''}${nw?' nw':''}" d="${d}"/>`;
+  g+=T('M265 252H129M129 162V342',b.has('p1'),J==='p1')+T('M495 252H631M631 162V342',b.has('p2'),J==='p2')+T('M380 162V178',b.has('kaw'),J==='kaw');
+  g+=`<text class="tl2" x="197" y="240">tunel 1</text><text class="tl2" x="563" y="240">tunel 2</text>`;
+  const kaw=b.has('kaw'),crew=b.has('brama');
+  g+=tile(265,14,TW,TH,kaw?(S.crew?'on':'idle'):'plan','mess','Mesa',kaw?(S.crew?'odpoczynek':'czeka na załogę'):'w planie',kaw&&S.crew?'+25%':'',J==='kaw',s);
+  g+=tile(265,178,TW,TH,crew?'on':'plan','crew','Załoga',crew?(tired?'zmęczona, −20%':'4 naukowców'):'w planie',crew?'+8':'',J==='brama',s,
+    tired?`<g transform="translate(${TW-24} ${TH-22})"><circle r="14" class="zbg"/><text class="zz" y="5">zZ</text></g>`:'');
+  g+=tile(290,352,180,140,'earth','earth','Łazik z Ziemi','zawsze','+2',false,s);
+  const pos={A:[14,14],B:[14,342],C:[516,14],D:[516,342]};
+  for(const k in ENC){const [f,a,p]=ENC[k],[x,y]=pos[k],kind=k==='C'?(b.has('aC')?S.cA:S.plan):k,[,lab]=AN[kind];
+    let st,txt,num='';
+    if(S.act[k]){st='on';txt='pracuje';num='+'+S.act[k]}
+    else if(b.has(f)&&b.has(a)){st='idle';txt=!S.crew?'czeka na załogę':b.has(p)?'czeka':'brak tunelu'}
+    else if(b.has(f)){st='shell';txt=k==='C'?'pusty hangar':'pusta kopuła'}
+    else{st='plan';txt='w planie'}
+    const ice=k==='C'&&S.ice?`<g transform="translate(${TW-24} ${TH-22})" role="img" aria-label="Znaleziony lód wodny"><circle r="14" class="icebg"/><path class="icef" d="M0-8V8M-6.9-4L6.9 4M-6.9 4L6.9-4"/></g>`:'';
+    g+=tile(x,y,TW,TH,st,k==='C'?kind:k,lab,txt,num,J===f||J===a,s,ice)}
+  return g+'</svg>';
+}
+
+function meter(cls,q,v,T,hit,full){const p=Math.min(100,v/T*100);
+  return `<div class="mt ${cls}" title="${full||q}"><span>${q}</span><div class="bar2" role="progressbar" aria-label="${full||q}" aria-valuemin="0" aria-valuemax="${T}" aria-valuenow="${Math.min(v,T)}" aria-valuetext="${hit?'Wystarczy dowodów od miesiąca '+hit:fmt(v)+' z '+fmt(T)+' potrzebnych wyników'}"><i style="width:${p.toFixed(1)}%"></i></div><span class="n${hit?' ok':''}">${hit?'✓ dość dowodów w miesiącu '+hit:fmt(v)+' z '+fmt(T)+' potrzebnych wyników'}</span></div>`}
+function promptList(){
+  const I=R.i,W=R.w,st=stopM(),o=[];
+  if(t===0)o.push('Macie 20 miesięcy i te same zasoby. Co zbudowalibyście jako pierwsze i dlaczego?');
+  if(t>0){
+    if(W[t].job==='plan2')o.push('Plan Zespołu Kaskadowego jest gotowy i szczegółowy. Czego ten plan nie może jeszcze wiedzieć?');
+    if(I[t].crew&&!I[t-1].crew)o.push('Zespół Agile wysyła ludzi już teraz, bez szklarni i laboratorium. Co zyskuje, a co ryzykuje?');
+    if(I[t].plan==='ping'&&I[t-1].plan!=='ping')o.push('Plan zmienił się po miesiącu pracy załogi. Ile kosztowałaby ta zmiana, gdyby łazik już stał w hangarze?');
+    if(I[t].moved&&!I[t-1].moved)o.push('Mesa trafia wyżej w backlogu. Kto powinien decydować o kolejności i na podstawie czego?');
+    if(W[t].crew&&!W[t-1].crew)o.push('Załoga Zespołu Kaskadowego ląduje dopiero teraz. Które założenia z planu sprawdzają się dopiero w tej chwili?');
+    if(st<14&&t===st+1)o.push('Finansowanie się skończyło. Co ma w rękach każdy z zespołów?');
+    if(t===H)o.push('Obie bazy wyglądają podobnie. Skąd tak duża różnica w wynikach naukowych?');
+  }
+  return o;
+}
+
+
+function mapDesc(s,S){const on=[],idle=[];for(const k in ENC){const kind=k==='C'?S.cA:k;if(S.act[k])on.push(AN[kind][1]);else if(S.built.has(ENC[k][0])&&S.built.has(ENC[k][1]))idle.push(AN[kind][1])}
+  return `${LANE[s][0]}, miesiąc ${S.w}. ${S.crew?'Załoga w bazie.':'Brak załogi.'} ${on.length?'Pracuje: '+on.join(', ')+'.':''} ${idle.length?'Czeka na załogę: '+idle.join(', ')+'.':''}`}
+
+let asksOn2=true;
+const SHORT={w:'Zespół Kaskadowy',i:'Zespół Agile'};
+const IC6={doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',check:'<path d="M5 12l4 4 10-10"/>',route:'<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/>',
+ rocket:'<path d="M12 3c3 2 5 6 5 10l-2 3H9l-2-3c0-4 2-8 5-10z"/><circle cx="12" cy="10" r="1.6"/><path d="M9 16l-2 4M15 16l2 4"/>',snow:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 6l2.5-1.5M9.5 19.5L12 18l2.5 1.5"/>',
+ drill:'<path d="M8 21l4-17 4 17M9.5 15h5M12 4v17"/>',rover:'<rect x="4" y="9" width="16" height="6" rx="1.5"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M15 9V5h3"/>',
+ zzz:'<path d="M4 7h5l-5 6h5M12 11h4l-4 5h4M17 3h3l-3 4h3"/>',coin:'<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',dot:'<circle cx="12" cy="12" r="4"/>'};
+const ico=(k,c)=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC6[k]||IC6.dot}</svg>`;
+const EVK=new Map([
+ [L.w1,{ic:'doc',t:'Specyfikacja całej bazy',e:'plan na całą misję z góry',tone:''}],
+ [L.w2,{ic:'check',t:'Plan zatwierdzony',e:'załoga dopiero w 13. miesiącu',tone:''}],
+ [L.i1,{ic:'route',t:'Discovery',e:'cel misji i małe przyrosty',tone:''}],
+ [L.open,{ic:'rocket',t:'Załoga ląduje',e:'ruszają badania w terenie',tone:'good'}],
+ [L.wch,{ic:'snow',t:'Lód wodny, ale łazik już stoi',e:'zmiana oznacza przebudowę',tone:'bad'}],
+ [L.fb,{ic:'snow',t:'Lód wodny 2 km od bazy',e:'wiertnia zamiast łazika, bez kosztów',tone:'good'}],
+ [L.ci,{ic:'drill',t:'Wiertnia w hangarze C',e:'próbki i surowce na paliwo',tone:'good'}],
+ [L.cx,{ic:'rover',t:'Łazik w hangarze C',e:'zgodnie z planem',tone:''}],
+ [L.tired,{ic:'zzz',t:'Zmęczenie załogi',e:'mesa wcześniej: +25% badań',tone:'good'}],
+ [L.stopOk,{ic:'coin',t:'Koniec finansowania',e:'załoga pracuje w tym, co jest',tone:''}],
+ [L.stopNo,{ic:'coin',t:'Koniec finansowania',e:'bez załogi: tylko łaziki z Ziemi',tone:'bad'}]]);
+const info=x=>EVK.get(x)||{ic:'dot',t:x,e:'',tone:''};
+const evd=(s,x,m)=>{const d=info(x);return `<details class="ev ${s}"><summary>${ico(d.ic,'ico')}<span><span class="sr">${LANE[s][0]}, miesiąc ${m}: </span>${d.t}</span></summary><p>${d.e?d.e[0].toUpperCase()+d.e.slice(1)+'. ':''}${x}</p></details>`};
+function render(){
+  $('wk').textContent=t;$('tl').value=t;$('tl').setAttribute('aria-valuetext',`Miesiąc ${t} z ${H}`);
+  $('back').disabled=t===0;$('next').disabled=t===H;$('next').innerHTML=t===0?'<span class="full">Rozpocznij misję</span><span class="short">Start</span> ▶':t===H?'Koniec misji':'<span class="full">Następny miesiąc</span><span class="short">Dalej</span> ▶';
+  const st=stopM();$('cut').textContent=st<14?`budżet do miesiąca ${st}`:'';
+  const live=[`Miesiąc ${t} z ${H}.`],all=[];
+  for(const s of ['w','i']){const S=R[s][t];
+    $('bl-'+s).innerHTML=backlog(s,S);
+    $('m-'+s).innerHTML=mapSVG(s,{...S,ice:$('change').checked&&(s==='w'?S.crew:S.plan==='ping')});$('m-'+s).querySelector('svg').setAttribute('aria-label',mapDesc(s,S));
+    const job=S.job?(S.job==='aC'&&S.cA==='ping'?U.aCi:U[S.job]):null;
+    const pill=`<span class="pill${S.crew?' on':''}">${S.crew?'Z załogą':'Bez załogi'}</span>`,txt=t===0?'Start za chwilę':job?`Teraz: ${job}`:t>st?'Budżet zamknięty':'Budowa zakończona';
+    $('d-'+s).innerHTML=s==='w'?pill+txt:txt+pill;
+    $('sc-'+s).textContent=fmt(S.cum);$('sv-'+s).textContent=t?`+${fmt(S.v)} w tym miesiącu`:'';
+    $('g-'+s).innerHTML=meter('l','Hipoteza 1: życie na Marsie',S.cL,TL,S.hitL,'Hipoteza 1: czy na Marsie istniało życie?')+meter('a','Hipoteza 2: utrata atmosfery',S.cAt,TA,S.hitA,'Hipoteza 2: dlaczego Mars stracił atmosferę i pole magnetyczne?');
+    for(const [w,x,lab] of S.log)all.push({w,x,lab,s});
+    const nw=S.log.filter(e=>e[0]===t).map(e=>e[1]);
+    live.push(`${LANE[s][0]}: ${job?job+', ':''}${fmt(S.cum)} wyników łącznie.${nw.length?' '+nw.join(' '):''}`);
+  }
+  // mission log: this month on top, earlier events on a vertical axis (Kaskada left, Agile right)
+  const evAt=(s,m)=>R[s][t].log.filter(e=>e[0]===m&&e[1]!==L.prog).map(e=>e[1]);
+  $('nowh').textContent=t===0?'Przed startem':`Ten miesiąc · ${t}`;
+  $('nowc').innerHTML=['w','i'].map(s=>{const S=R[s][t],list=evAt(s,t);
+    if(t===0)return `<div class="slot ${s} empty"><b>${SHORT[s]}</b>${LANE[s][1]}</div>`;
+    if(!list.length){const job=S.job?(S.job==='aC'&&S.cA==='ping'?U.aCi:U[S.job]):null;return `<div class="slot ${s} empty"><b>Bez zdarzeń</b>${job?'Budowa według planu: '+job.toLowerCase():'Brak budowy w tym miesiącu'}</div>`}
+    const [first,...rest]=list,d=info(first);
+    return `<div class="slot ${s}"><span class="sr">${LANE[s][0]}: </span>${ico(d.ic,'ico')}<h3>${d.t}</h3><span class="eff ${d.tone}">${d.e}</span>${rest.length?'':`<p>${first}</p>`}${rest.map(x=>{const r=info(x);return `<p><b style="color:#fff">${r.t}</b> · ${r.e}</p>`}).join('')}</div>`}).join('');
+  let h='',quiet=[];
+  const flush=()=>{if(quiet.length){const a=quiet[quiet.length-1],b=quiet[0];h+=`<span class="quiet">${a===b?'Miesiąc '+a:'Miesiące '+a+'–'+b}: bez zdarzeń</span>`;quiet=[]}};
+  for(let m=t-1;m>=1;m--){const K=evAt('w',m),A=evAt('i',m);
+    if(!K.length&&!A.length){quiet.push(m);continue}flush();
+    h+=`<div class="cl w">${K.map(x=>evd('w',x,m)).join('')}</div><span class="mo" aria-hidden="true">${m}</span><div class="cl i">${A.map(x=>evd('i',x,m)).join('')}</div>`}
+  flush();
+  $('hist').innerHTML=t===0?'<p class="feedempty">Tu pojawią się zdarzenia obu zespołów, miesiąc po miesiącu.</p>':t===1?'<p class="feedempty">Na razie bez wcześniejszych zdarzeń.</p>':`<div class="tl">${h}</div>`;
+  $('hist').scrollTop=0;
+  const q=promptList();$('ask').hidden=!(q.length&&asksOn);$('askp').innerHTML=q.map(x=>`<b>Pytanie do sali</b>${x}`).join('<br>');
+  if(q.length&&asksOn)live.push('Pytanie do sali: '+q.join(' '));
+  $('live').textContent=live.join(' ');
+  draw();
+  requestAnimationFrame(()=>{for(const s of ['w','i']){const mf=$('bl-'+s),it=mf.querySelector('.cur')||mf.querySelector('.next');mf.scrollTo({top:it?Math.max(0,it.offsetTop-mf.clientHeight/2+it.offsetHeight/2):(t?mf.scrollHeight:0),behavior:RM?'auto':'smooth'})}});
+}
+
+const svg=$('chart');
+function nice(m){const p=10**Math.floor(Math.log10(m)),f=m/p;return (f<=2?2:f<=4?4:f<=5?5:10)*p}
+function draw(){
+  const W=svg.clientWidth,Hh=svg.clientHeight;if(!W||!R.w)return;
+  const sm=W<520,pl=sm?44:64,pr=sm?16:200,pt=16,pb=36;
+  const top=nice(Math.max(R.w[H].cum,R.i[H].cum,100));
+  const x=w=>pl+(W-pl-pr)*w/H,y=v=>pt+(Hh-pt-pb)*(1-v/top);
+  let g='';
+  for(let k=0;k<=4;k++){const v=top*k/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".12"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end" font-size="13" fill="currentColor" fill-opacity=".7">${fmt(v)}</text>`}
+  for(let w=0;w<=H;w+=sm?5:2)g+=`<text x="${x(w)}" y="${Hh-12}" text-anchor="middle" font-size="13" fill="currentColor" fill-opacity=".7">${w}</text>`;
+  const st=stopM();
+  if(st<14)g+=`<line x1="${x(st)}" x2="${x(st)}" y1="${pt}" y2="${Hh-pb}" style="stroke:var(--danger)" stroke-width="2"/><text x="${x(st)+6}" y="${pt+14}" font-size="13" style="fill:var(--danger)">koniec budżetu</text>`;
+  g+=`<polyline points="${R.w.map(S=>`${x(S.w)},${y(2*S.w)}`).join(' ')}" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="2" stroke-dasharray="6 6"/>`;
+  if(!sm)g+=`<text x="${x(H)+8}" y="${y(2*H)+4}" font-size="13" fill="currentColor" fill-opacity=".7">same łaziki z Ziemi</text>`;
+  g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${pt}" y2="${Hh-pb}" stroke="currentColor" stroke-opacity=".4"/>`;
+  const col={w:'var(--wtf)',i:'var(--agl)'},nm={w:'Kaskadowy',i:'Agile'},ends=[];
+  for(const s of ['w','i']){const pts=R[s].slice(0,t+1).map(S=>`${x(S.w)},${y(S.cum)}`);
+    g+=`<polygon points="${x(0)},${y(0)} ${pts.join(' ')} ${x(t)},${y(0)}" style="fill:${col[s]}" fill-opacity=".1"/><polyline points="${pts.join(' ')}" fill="none" style="stroke:${col[s]}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const S=R[s][t];g+=`<circle cx="${x(t)}" cy="${y(S.cum)}" r="6" style="fill:${col[s]}"/>`;ends.push([s,y(S.cum),S.cum])}
+  if(!sm){ends.sort((a,b)=>a[1]-b[1]);if(ends[1][1]-ends[0][1]<34)ends[1][1]=ends[0][1]+34;
+    for(const [s,yy,v] of ends)g+=`<text x="${x(t)+12}" y="${yy+5}" font-size="15" font-weight="800" font-family="Barlow, sans-serif" style="fill:${col[s]}">${nm[s]}: ${fmt(v)}</text>`}
+  svg.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function takeaways(){
+  const ch=$('change').checked,a=sim('w',ch,10),b=sim('i',ch,10),A=sim('w',ch,14),B=sim('i',ch,14);
+  const wl=A.findIndex(S=>S.crew),il=B.findIndex(S=>S.crew);
+  $('take').innerHTML=[
+   `<b>Ludzie na Marsie po ${il} miesiącach zamiast ${wl}.</b> Zespół Agile zaczyna od załogi, bo to ona jest głównym źródłem wartości: nawet bez laboratorium geolog w terenie daje 4 razy więcej niż łazik sterowany z Ziemi.`,
+   `<b>Discovery to inne planowanie, a nie jego brak.</b> Zespół Agile przez miesiąc ustala cel i dzieli pracę na przyrosty. Zespół Kaskadowy przez dwa miesiące szczegółowo planuje całość, a ten plan i tak nie przewiduje wszystkiego.`,
+   `<b>Rzeczywistość zmienia plan.</b> Zespół Agile buduje wiertnię zamiast łazika, zanim wyda na niego pieniądze. Zespół Kaskadowy dowiaduje się o lodzie, gdy łazik już stoi w hangarze, a zmiany są kosztowne.`,
+   `<b>Ryzyko jest mniejsze.</b> Przy końcu finansowania po 10. miesiącu Zespół Kaskadowy ma gotową część infrastruktury, ale bez załogi, i ${fmt(a[10].cum)} wyników z samych łazików. Zespół Agile ma załogę, szklarnię, mesę i laboratorium oraz ${fmt(b[10].cum)} wyników.`,
+   `<b>Łatwiej prognozować.</b> Każdy miesiąc kończy się elementem, który działa. Gotowe elementy to tempo, które wpisujemy do Monte Carlo. Stwierdzenie „kopuły są gotowe w 80%” niewiele mówi o terminie.`
+  ].map(x=>`<li>${x}</li>`).join('');
+}
+
+
+
+function showStage(){const r=$('sim').getBoundingClientRect();if(Math.abs(r.top)>24)scrollTo({top:scrollY+r.top,behavior:RM?'auto':'smooth'})}
+function go(n,view){t=Math.max(0,Math.min(H,n));render();if(view)showStage()}
+function stopPlay(){clearInterval(timer);timer=null;$('play').textContent='Odtwarzaj';$('play').setAttribute('aria-pressed','false')}
+function togglePlay(){if(timer){stopPlay();return}if(t===H)t=0;$('play').textContent='Pauza';$('play').setAttribute('aria-pressed','true');showStage();go(t);timer=setInterval(()=>{if(t>=H){stopPlay();return}go(t+1)},1600)}
+$('next').onclick=()=>{stopPlay();go(t+1,true)};
+$('back').onclick=()=>{stopPlay();go(t-1,true)};
+$('play').onclick=togglePlay;
+$('tl').oninput=e=>{stopPlay();t=+e.target.value;render()};
+$('cta').onclick=()=>{showStage();$('next').focus({preventScroll:true})};
+$('fs').onclick=()=>{try{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})}catch(e){}};
+$('change').onchange=()=>{recompute();takeaways();render()};
+$('asks').onchange=e=>{asksOn=e.target.checked;render()};
+$('askx').onclick=()=>{asksOn=false;$('asks').checked=false;render();$('next').focus()};
+$('stop').oninput=()=>{$('stopv').textContent=$('stop').value;recompute();render()};
+for(const d of document.querySelectorAll('details.pop'))d.addEventListener('toggle',()=>{if(d.open)for(const o of document.querySelectorAll('details.pop'))if(o!==d)o.open=false});
+document.addEventListener('click',e=>{for(const d of document.querySelectorAll('details.pop[open]'))if(!d.contains(e.target))d.open=false});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){const d=document.querySelector('details.pop[open]');if(d){d.open=false;d.querySelector('summary').focus()}return}
+  const tg=e.target.tagName;if(tg==='INPUT'||tg==='SELECT'||tg==='TEXTAREA'||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowRight'){e.preventDefault();stopPlay();go(t+1,true)}else if(e.key==='ArrowLeft'){e.preventDefault();stopPlay();go(t-1,true)}
+  else if(e.key==='Home'){e.preventDefault();stopPlay();go(0,true)}
+  else if(e.key===' '&&tg!=='BUTTON'&&tg!=='SUMMARY'){e.preventDefault();togglePlay()}});
+recompute();takeaways();render();
+}
+</script>
+</body>
+</html>
