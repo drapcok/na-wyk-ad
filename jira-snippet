@@ -1,0 +1,152 @@
+// Aging WIP na tablicy · v0.1 · snippet/bookmarklet · tylko odczyt (GET)
+(async () => {
+  const CFG = {
+    progi: [3, 6, 9],                              // dni w toku: jasny / średni / mocny kolor
+    kolory: ['#FFF1E6', '#FFD9BD', '#FDB07E'],
+    ramkaBlokady: '2px solid #9F1239',
+    paczka: 40                                      // ile kluczy w jednym zapytaniu
+  };
+  const M = 'sm-aging', DZIEN = 864e5;
+  const base = (window.AJS && AJS.contextPath && AJS.contextPath()) || '';
+
+  // Drugie uruchomienie = wyłączenie
+  if (document.querySelector(`[data-${M}]`)) {
+    document.querySelectorAll(`[data-${M}-badge]`).forEach(e => e.remove());
+    document.querySelectorAll(`[data-${M}]`).forEach(c => {
+      ['background', 'outline', 'outline-offset'].forEach(p => c.style.removeProperty(p));
+      c.removeAttribute(`data-${M}`);
+    });
+    document.getElementById(`${M}-panel`)?.remove();
+    return;
+  }
+
+  // Panel z wynikiem (dane wstawiane wyłącznie przez textContent)
+  document.getElementById(`${M}-panel`)?.remove();
+  const panel = document.createElement('div');
+  panel.id = `${M}-panel`;
+  Object.assign(panel.style, {
+    position: 'fixed', right: '16px', bottom: '16px', zIndex: 2147483647, width: '340px',
+    padding: '14px 16px', background: '#fff', color: '#172033', borderRadius: '10px',
+    font: '13px/1.5 system-ui, sans-serif', boxShadow: '0 8px 24px rgba(0,0,0,.2)', border: '1px solid #DDE1E8'
+  });
+  const linia = (txt, bold) => {
+    const d = document.createElement('div');
+    d.textContent = txt;
+    if (bold) d.style.fontWeight = '700';
+    panel.append(d);
+    return d;
+  };
+  linia('Aging WIP na tablicy · v0.1', true);
+  const info = linia('Szukam kart…');
+  const zamknij = document.createElement('button');
+  zamknij.textContent = 'Zamknij panel';
+  zamknij.style.marginTop = '8px';
+  zamknij.onclick = () => panel.remove();
+  document.body.append(panel);
+
+  const pokaz = (txt) => { info.textContent = txt; panel.append(zamknij); };
+  const get = async (url) => {
+    const r = await fetch(base + url, { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error(`HTTP ${r.status} dla ${url.split('?')[0]}`);
+    return r.json();
+  };
+  const czas = (s) => Date.parse(String(s).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
+
+  try {
+    // 1. Karty na tablicy (tylko zewnętrzne elementy z kluczem)
+    const karty = [...document.querySelectorAll('[data-issue-key]')].filter(el =>
+      /^[A-Z][A-Z0-9_]+-\d+$/.test(el.dataset.issueKey) &&
+      !el.parentElement?.closest('[data-issue-key]'));
+
+    if (!karty.length) {
+      console.log('[sm-aging] .ghx-issue:', document.querySelectorAll('.ghx-issue').length,
+        '| elementy z "issue" w klasie:', document.querySelectorAll('[class*="issue"]').length);
+      return pokaz('Nie znalazłem kart z atrybutem data-issue-key. Otwórz tablicę sprintu lub Kanban i uruchom ponownie. Szczegóły w konsoli (F12).');
+    }
+    info.textContent = `Znaleziono ${karty.length} kart. Pobieram dane…`;
+
+    // 2. Kategorie statusów (żeby wiedzieć, które statusy oznaczają "w toku")
+    const statusy = await get('/rest/api/2/status');
+    const kat = Object.fromEntries(statusy.map(s => [String(s.id), s.statusCategory?.key]));
+
+    // 3. Zadania paczkami: status, data utworzenia, linki, changelog
+    const klucze = [...new Set(karty.map(c => c.dataset.issueKey))];
+    const zadania = {};
+    for (let i = 0; i < klucze.length; i += CFG.paczka) {
+      const jql = `key in (${klucze.slice(i, i + CFG.paczka).join(',')})`;
+      const d = await get(`/rest/api/2/search?jql=${encodeURIComponent(jql)}` +
+        `&fields=status,created,issuelinks&expand=changelog&maxResults=${CFG.paczka}&validateQuery=false`);
+      d.issues.forEach(z => { zadania[z.key] = z; });
+      info.textContent = `Pobrano ${Object.keys(zadania).length} z ${klucze.length}…`;
+    }
+
+    // 4. Obliczenia: czysta funkcja, łatwa do przetestowania na fixture
+    const teraz = Date.now();
+    const analiza = (z) => {
+      const hist = (z.changelog?.histories || [])
+        .flatMap(h => h.items.filter(it => it.field === 'status')
+          .map(it => ({ t: czas(h.created), to: String(it.to) })))
+        .sort((a, b) => a.t - b.t);
+      const start = hist.find(x => kat[x.to] === 'indeterminate');
+      const wejscie = [...hist].reverse().find(x => x.to === String(z.fields.status.id));
+      const utworzone = czas(z.fields.created);
+      const blokery = (z.fields.issuelinks || [])
+        .filter(l => l.inwardIssue && /block/i.test(l.type?.name || '') &&
+          l.inwardIssue.fields?.status?.statusCategory?.key !== 'done')
+        .map(l => l.inwardIssue.key);
+      return {
+        wToku: z.fields.status.statusCategory?.key === 'indeterminate',
+        dniWToku: Math.floor((teraz - (start ? start.t : utworzone)) / DZIEN),
+        dniWStatusie: Math.floor((teraz - (wejscie ? wejscie.t : utworzone)) / DZIEN),
+        blokery
+      };
+    };
+
+    // 5. Kolorowanie kart
+    const plakietka = (karta, txt, mocna, gora, tytul, kolor) => {
+      const b = document.createElement('span');
+      b.setAttribute(`data-${M}-badge`, '');
+      b.textContent = txt;
+      if (tytul) b.title = tytul;
+      Object.assign(b.style, {
+        position: 'absolute', right: '4px', [gora ? 'top' : 'bottom']: '4px', zIndex: 5,
+        font: '700 11px/1.4 system-ui, sans-serif', padding: '1px 7px', borderRadius: '10px',
+        background: kolor || (mocna ? '#C2410C' : '#fff'), color: (kolor || mocna) ? '#fff' : '#334155',
+        border: (kolor || mocna) ? 'none' : '1px solid #CBD5E1'
+      });
+      if (getComputedStyle(karta).position === 'static') karta.style.position = 'relative';
+      karta.append(b);
+    };
+
+    let wToku = 0, zablokowane = 0, najstarsze = null;
+    for (const karta of karty) {
+      const z = zadania[karta.dataset.issueKey];
+      if (!z) continue;
+      const a = analiza(z);
+      karta.setAttribute(`data-${M}`, '1');
+      if (a.wToku) {
+        wToku++;
+        const poziom = CFG.progi.filter(p => a.dniWToku >= p).length; // 0..3
+        if (poziom) karta.style.setProperty('background', CFG.kolory[poziom - 1], 'important');
+        plakietka(karta, `${a.dniWToku} d`, poziom >= 2, true,
+          `W toku od ${a.dniWToku} dni, w obecnym statusie od ${a.dniWStatusie} dni`);
+        if (!najstarsze || a.dniWToku > najstarsze.d) najstarsze = { k: z.key, d: a.dniWToku };
+      }
+      const flaga = karta.classList.contains('ghx-flagged');
+      if (a.blokery.length || flaga) {
+        zablokowane++;
+        karta.style.setProperty('outline', CFG.ramkaBlokady, 'important');
+        karta.style.setProperty('outline-offset', '-2px', 'important');
+        plakietka(karta, a.blokery.length ? `blok: ${a.blokery.join(', ')}` : 'flaga',
+          true, false, 'Zablokowane', '#9F1239');
+      }
+    }
+
+    pokaz(`Kart: ${karty.length} · w toku: ${wToku} · zablokowane: ${zablokowane}` +
+      (najstarsze ? ` · najstarsze: ${najstarsze.k} (${najstarsze.d} d)` : '') +
+      `. Progi: ${CFG.progi.join(' / ')} dni. Uruchom ponownie, aby wyłączyć.`);
+  } catch (e) {
+    console.error('[sm-aging]', e);
+    pokaz(`Błąd: ${e.message}. 401 = brak sesji, 400 = problem z JQL, 404 = inny adres API. Szczegóły w konsoli.`);
+  }
+})();
